@@ -67,19 +67,8 @@ function WorkerBerandaView({
         <div className="clean-dash-header__intro">
           <span className="clean-dash-eyebrow">RINGKASAN HARI INI</span>
           <h1 className="clean-dash-title">{workerProfile.name || 'Dimas Prasetyo'}, ini ringkasan tugasmu</h1>
-          <p className="clean-dash-subtitle">
-            Aktivitas tugas hari ini dan performa tokomu 30 hari terakhir. Radar: {isAvailableNow ? 'Aktif (1–5 km)' : 'Nonaktif'}.
-          </p>
         </div>
         <div className="clean-dash-header__actions">
-          <button
-            className="clean-btn-pill clean-btn-pill--secondary"
-            onClick={() => setCurrentMenu('peluang')}
-            type="button"
-          >
-            <Icon name="search" size={14} />
-            <span>Peluang Tugas ({availableJobs.length})</span>
-          </button>
           <button
             className="clean-btn-pill clean-btn-pill--primary"
             onClick={onOpenWithdrawModal}
@@ -110,9 +99,6 @@ function WorkerBerandaView({
           <div className="clean-stat-card__value">
             {activeTasksCount < 10 ? `0${activeTasksCount}` : activeTasksCount}
           </div>
-          <div className="clean-stat-card__subtext">
-            {activeTask ? `${activeTask.clientName} • Buka →` : 'Belum ada tugas berjalan'}
-          </div>
         </article>
 
         {/* Card 2: Radar Peluang */}
@@ -126,9 +112,6 @@ function WorkerBerandaView({
           </div>
           <div className="clean-stat-card__value">
             {availableCount < 10 ? `0${availableCount}` : availableCount}
-          </div>
-          <div className="clean-stat-card__subtext">
-            Radius 1–5 km siap diambil
           </div>
         </article>
 
@@ -144,9 +127,6 @@ function WorkerBerandaView({
           <div className="clean-stat-card__value">
             {ratingValue}
           </div>
-          <div className="clean-stat-card__subtext">
-            {workerProfile.tier || 'Tier 1'} • {workerProfile.completedTasksCount || 0} ulasan selesai
-          </div>
         </article>
 
         {/* Card 4: Kepatuhan K3 */}
@@ -160,9 +140,6 @@ function WorkerBerandaView({
           </div>
           <div className="clean-stat-card__value">
             {workerProfile.isDemoAccount ? '100%' : '-'}
-          </div>
-          <div className="clean-stat-card__subtext">
-            {workerProfile.isDemoAccount ? '0 sengketa • SOP Terverifikasi' : 'Belum ada data aktivitas'}
           </div>
         </article>
       </section>
@@ -190,9 +167,6 @@ function WorkerBerandaView({
               <span className="clean-badge clean-badge--mint">+Rp98.000</span>
             )}
           </div>
-          <div className="clean-fin-card__subtext">
-            Bebas biaya admin transfer ke e-wallet &amp; bank
-          </div>
         </article>
 
         {/* Fin Card 2: Dana Tertahan di Escrow */}
@@ -212,9 +186,6 @@ function WorkerBerandaView({
               {activeTask ? '1 Berjalan' : 'Aman'}
             </span>
           </div>
-          <div className="clean-fin-card__subtext">
-            {activeTask ? `${activeTask.title} • cair setelah konfirmasi` : 'Rekening penampungan resmi Relink'}
-          </div>
         </article>
 
         {/* Fin Card 3: Total Pendapatan Bulan Ini */}
@@ -233,9 +204,6 @@ function WorkerBerandaView({
             <span className="clean-badge clean-badge--navy">
               Bulan Ini
             </span>
-          </div>
-          <div className="clean-fin-card__subtext">
-            Akumulasi honor bersih yang telah diterima
           </div>
         </article>
       </section>

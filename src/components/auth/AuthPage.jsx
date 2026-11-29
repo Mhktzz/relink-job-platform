@@ -61,12 +61,6 @@ function AuthPage({ mode, role }) {
   const isWorker = role === "pekerja";
   const roleName = isWorker ? "Mitra Pekerja" : "Perusahaan / UMKM";
   const homeHref = appPath(isWorker ? "/pekerja" : "/");
-  const artTitle = isWorker
-    ? "Kerja dekat. Reputasi bertumbuh."
-    : "Temukan bantuan lokal untuk bisnismu.";
-  const artDescription = isWorker
-    ? "Pilih tugas sesuai keahlian dan bangun reputasi dari hasil kerja nyata."
-    : "Hubungkan kebutuhan usahamu dengan pekerja lokal terverifikasi tanpa ijazah formal.";
 
   // Kriteria Validasi Kata Sandi Real-Time
   const passwordCriteria = {
@@ -980,19 +974,6 @@ function AuthPage({ mode, role }) {
             src={isWorker ? technicianPhoto : cashierPhoto}
           />
           <div aria-hidden="true" className="auth-art__overlay" />
-          <div className="auth-art__content">
-            <span className="auth-art__badge">
-              {isWorker ? "UNTUK MITRA PEKERJA" : "PORTAL PERUSAHAAN & UMKM"}
-            </span>
-            <h2>{artTitle}</h2>
-            <p>{artDescription}</p>
-            <div className="auth-art__promise">
-              <span aria-hidden="true" className="auth-art__dot" />
-              {isWorker
-                ? "Peluang kerja lokal, reputasi nyata"
-                : "Mitra siap kerja instan dalam radius 1–5 km"}
-            </div>
-          </div>
           <div
             aria-hidden="true"
             className="auth-art__orb auth-art__orb--one"

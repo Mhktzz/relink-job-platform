@@ -1201,17 +1201,6 @@ function WorkerDashboard() {
           </div>
 
           <div className="topbar-actions">
-            {/* Toggle Status Online / Offline di Topbar */}
-            <button
-              className={`topbar-radar-toggle-pill ${isAvailableNow ? 'topbar-radar-toggle-pill--active' : ''}`}
-              aria-label={isAvailableNow ? 'Ubah status ke Offline' : 'Ubah status ke Online'}
-              onClick={() => setIsAvailableNow(!isAvailableNow)}
-              title={isAvailableNow ? 'Status: Online' : 'Status: Offline'}
-              type="button"
-            >
-              <span>{isAvailableNow ? 'Online' : 'Offline'}</span>
-            </button>
-
             <div className="topbar-notif-wrapper" ref={notifRef}>
               <button
                 aria-expanded={showNotifDropdown}
@@ -1323,16 +1312,6 @@ function WorkerDashboard() {
                 </div>
               )}
             </div>
-
-            <button
-              aria-label="Pusat Keamanan & SOP"
-              className={`topbar-action-icon topbar-action-icon--help${currentMenu === 'keamanan' ? ' topbar-action-icon--active' : ''}`}
-              onClick={() => setCurrentMenu('keamanan')}
-              title="Pusat Keamanan & SOP"
-              type="button"
-            >
-              <Icon name="shield" size={18} />
-            </button>
 
             {/* Profil User Capsule Identik dengan Dashboard Perusahaan */}
             <div className="topbar-user-wrapper">
