@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import Icon from '../../common/Icon.jsx'
 
-function TarikDanaModal({ availableBalance, onClose, onConfirm, isProcessing }) {
+function TarikDanaModal({ availableBalance, workerProfile = {}, onClose, onConfirm, isProcessing }) {
   const [selectedMethod, setSelectedMethod] = useState('gopay')
-  const [accountNumber, setAccountNumber] = useState('0812-3456-7890')
-  const [accountHolder, setAccountHolder] = useState('Dimas Prasetyo')
+  const [accountNumber, setAccountNumber] = useState(workerProfile.phone || '')
+  const [accountHolder, setAccountHolder] = useState(workerProfile.name || '')
   const [amount, setAmount] = useState(availableBalance > 50000 ? 50000 : availableBalance)
   const [errorMsg, setErrorMsg] = useState('')
 

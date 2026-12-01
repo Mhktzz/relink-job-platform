@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Icon from '../../common/Icon.jsx'
 import cashierPhoto from '../../../assets/cashier.jpg'
 import technicianPhoto from '../../../assets/technician.jpg'
+import { downloadTaskDocument } from '../../../lib/downloadHelper.js'
 
 function TaskDetailView({
   task,
@@ -663,7 +664,7 @@ function TaskDetailView({
                             href="#unduh"
                             onClick={(e) => {
                               e.preventDefault()
-                              alert(`Memulai unduhan dokumen ${doc.name}...`)
+                              downloadTaskDocument(doc, task)
                             }}
                             title="Unduh File"
                           >
@@ -805,7 +806,7 @@ function TaskDetailView({
               <div className="doc-preview-header-actions">
                 <button
                   className="btn-preview-download"
-                  onClick={() => alert(`Mengunduh ${activeDocPreview.name}...`)}
+                  onClick={() => downloadTaskDocument(activeDocPreview, task)}
                   type="button"
                 >
                   <Icon name="download" size={14} />

@@ -459,7 +459,7 @@
   padding: 24px 28px 48px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .content-heading-bar {
@@ -3294,7 +3294,7 @@
 @media (max-width: 640px) {
   .dashboard-content-flow {
     padding: 16px 14px calc(80px + env(safe-area-inset-bottom, 0px));
-    gap: 18px;
+    gap: 14px;
   }
 
   .content-heading-bar {

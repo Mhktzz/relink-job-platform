@@ -10,6 +10,7 @@ function EditTaskModal({ task, onClose, onSave, isProcessing = false }) {
   const [editStatus, setEditStatus] = useState('In Progress')
   const [editChecklist, setEditChecklist] = useState([])
   const [newChecklistText, setNewChecklistText] = useState('')
+  const [formError, setFormError] = useState('')
 
   useEffect(() => {
     if (task) {
@@ -53,9 +54,10 @@ function EditTaskModal({ task, onClose, onSave, isProcessing = false }) {
   function handleSubmit(e) {
     e.preventDefault()
     if (!editTitle.trim()) {
-      alert('Judul tugas tidak boleh kosong.')
+      setFormError('Judul tugas tidak boleh kosong.')
       return
     }
+    setFormError('')
 
     onSave(task.id, {
       title: editTitle.trim(),
@@ -88,11 +90,19 @@ function EditTaskModal({ task, onClose, onSave, isProcessing = false }) {
 
         <form onSubmit={handleSubmit}>
           <div className="task-edit-modal-body">
+            {formError && (
+              <p className="worker-verification-error" role="alert">
+                {formError}
+              </p>
+            )}
             <div className="form-group">
               <label htmlFor="edit-task-title">Judul Tugas</label>
               <input
                 id="edit-task-title"
-                onChange={(e) => setEditTitle(e.target.value)}
+                onChange={(e) => {
+                  setEditTitle(e.target.value)
+                  if (formError) setFormError('')
+                }}
                 required
                 type="text"
                 value={editTitle}

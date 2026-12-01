@@ -196,6 +196,8 @@ export async function fetchTasksFromDb({ clientId = null, includeMockData = true
         workerName: t.worker_name || 'Menunggu Mitra',
         workerId: t.worker_id,
         budget: Number(t.budget),
+        workersNeeded: Number(t.workers_needed || 1),
+        isTandem: Boolean(t.is_tandem) || Number(t.workers_needed || 1) >= 2,
         dueDate: t.due_date || 'Hari ini, 17:00 WIB',
         hasProof: Boolean(t.has_proof) || Boolean(proof),
         proofSubmitted: Boolean(t.has_proof) || Boolean(proof) || t.status === 'review' || t.status === 'completed',
@@ -216,6 +218,7 @@ export async function fetchTasksFromDb({ clientId = null, includeMockData = true
             }
           : null,
         location: t.location_address || 'Lokasi UMKM',
+        business_name: t.location_address ? String(t.location_address).split(',')[0].trim() : 'Toko UMKM Terdaftar',
         checklist: Array.isArray(t.checklist) ? t.checklist : [],
         acceptanceChecklist: Array.isArray(t.checklist)
           ? t.checklist.map((item, idx) => ({
@@ -269,8 +272,8 @@ export async function insertTaskToDb(newTask) {
           is_tandem: Boolean(newTask.isTandem),
           checklist: newTask.checklist || [],
           status: 'in_progress',
-          location_address: 'Toko Kue Bu Rina, Tebet',
-          due_date: 'Hari ini, 18:00 WIB',
+          location_address: newTask.location || 'Toko UMKM Terdaftar',
+          due_date: newTask.dueDate || 'Hari ini, 18:00 WIB',
           client_id: newTask.clientId || null,
         },
       ])
@@ -487,8 +490,8 @@ export async function fetchEscrowFromDb({ clientId = null, includeMockData = tru
 export async function insertEscrowToDb(escrow) {
   try {
     const taskAmount = Number(escrow.amount || escrow.task_amount || 0)
-    const platformFee = Number(escrow.platformFee || 4000)
-    const guaranteeFee = Number(escrow.guaranteeFee || 1000)
+    const platformFee = Number(escrow.platformFee ?? 2500)
+    const guaranteeFee = Number(escrow.guaranteeFee ?? 0)
     const totalAmount = taskAmount + platformFee + guaranteeFee
 
     let resolvedTaskId = escrow.taskDbId && UUID_REGEX.test(escrow.taskDbId) ? escrow.taskDbId : null

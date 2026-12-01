@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icon from '../../common/Icon.jsx'
 import { initialNearbyWorkers } from '../mockData.js'
 
@@ -5,7 +6,26 @@ function RadarMitraView({
   workers = initialNearbyWorkers,
   setCurrentMenu,
   setNewTaskTitle,
+  onSelectWorker,
+  globalSearchQuery = '',
 }) {
+  const [tierFilter, setTierFilter] = useState('all')
+  const [instantOnly, setInstantOnly] = useState(false)
+  const [localSearch, setLocalSearch] = useState('')
+
+  const effectiveQuery = (localSearch || globalSearchQuery).toLowerCase().trim()
+  const filteredWorkers = workers.filter((worker) => {
+    if (tierFilter !== 'all' && worker.tier !== tierFilter) return false
+    if (instantOnly && worker.status !== 'Siap Kerja Instan') return false
+    if (!effectiveQuery) return true
+    return (
+      (worker.name || '').toLowerCase().includes(effectiveQuery) ||
+      (worker.role || '').toLowerCase().includes(effectiveQuery) ||
+      (worker.tier || '').toLowerCase().includes(effectiveQuery) ||
+      (worker.skills || []).some((skill) => skill.toLowerCase().includes(effectiveQuery))
+    )
+  })
+
   return (
     <main className="dashboard-content-flow">
       <div className="content-heading-bar">
@@ -15,8 +35,53 @@ function RadarMitraView({
         </div>
       </div>
 
+      <div className="data-tugas-toolbar" style={{ marginBottom: '4px' }}>
+        <div className="data-filter-tabs">
+          {[
+            { id: 'all', label: `Semua Tier (${workers.length})` },
+            { id: 'Tier 1', label: 'Tier 1 (Basic)' },
+            { id: 'Tier 2', label: 'Tier 2 (Terverifikasi)' },
+            { id: 'Tier 3', label: 'Tier 3 (Pro)' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              className={`filter-tab-btn${tierFilter === tab.id ? ' filter-tab-btn--active' : ''}`}
+              onClick={() => setTierFilter(tab.id)}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          ))}
+          <button
+            className={`filter-tab-btn${instantOnly ? ' filter-tab-btn--active' : ''}`}
+            onClick={() => setInstantOnly((prev) => !prev)}
+            type="button"
+          >
+            Siap Kerja Instan
+          </button>
+        </div>
+
+        <div className="task-search-pill">
+          <Icon name="search" size={14} />
+          <input
+            onChange={(e) => setLocalSearch(e.target.value)}
+            placeholder="Cari nama mitra atau keahlian..."
+            type="text"
+            value={localSearch}
+          />
+        </div>
+      </div>
+
+      {filteredWorkers.length === 0 ? (
+        <div className="recent-orders-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
+          <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>Belum ada mitra yang cocok dengan filter</h3>
+          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '13.5px' }}>
+            Coba ubah filter Tier atau hapus kata kunci pencarian untuk melihat semua mitra di sekitar toko Anda.
+          </p>
+        </div>
+      ) : (
       <div className="nearby-workers-grid">
-        {workers.map((worker) => (
+        {filteredWorkers.map((worker) => (
           <article
             className={`worker-card${worker.isRisingStar ? ' worker-card--rising-star' : ''}`}
             key={worker.id}
@@ -69,8 +134,12 @@ function RadarMitraView({
               <button
                 className="button button--pink button--sm"
                 onClick={() => {
-                  setNewTaskTitle(`Bantuan Jasa bersama ${worker.name}`)
-                  setCurrentMenu('new_task')
+                  if (onSelectWorker) {
+                    onSelectWorker(worker)
+                  } else {
+                    setNewTaskTitle(`Bantuan Jasa bersama ${worker.name}`)
+                    setCurrentMenu('new_task')
+                  }
                 }}
                 type="button"
               >
@@ -80,6 +149,7 @@ function RadarMitraView({
           </article>
         ))}
       </div>
+      )}
     </main>
   )
 }

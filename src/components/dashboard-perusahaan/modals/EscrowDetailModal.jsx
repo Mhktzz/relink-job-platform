@@ -1,4 +1,5 @@
 import Icon from '../../common/Icon.jsx'
+import { downloadEscrowReceipt } from '../../../lib/downloadHelper.js'
 
 function EscrowDetailModal({
   selectedEscrow,
@@ -152,11 +153,11 @@ function EscrowDetailModal({
           {selectedEscrow.status === 'released' && (
             <button
               className="button button--pink"
-              onClick={() => alert(`Mengunduh Bukti Pembayaran Resmi ${selectedEscrow.id} (PDF)...`)}
+              onClick={() => downloadEscrowReceipt(selectedEscrow)}
               type="button"
             >
               <Icon name="download" size={16} />
-              <span>Unduh Bukti Transaksi (PDF)</span>
+              <span>Unduh Bukti Transaksi</span>
             </button>
           )}
         </footer>

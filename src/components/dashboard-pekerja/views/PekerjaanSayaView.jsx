@@ -204,13 +204,17 @@ function PekerjaanSayaView({
                       <div>
                         <strong>{activeTask.clientName}</strong>
                         <p style={{ margin: '3px 0 0', color: '#64748b', fontSize: '12.5px', lineHeight: 1.45 }}>
-                          Jl. Tebet Barat Raya No. 42, RT 05 / RW 03, Jakarta Selatan (Sebelah Apotek K-24)
+                          {activeTask.location || 'Lokasi sesuai detail pesanan UMKM'}
                         </p>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '10px', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid #f8fafc' }}>
                       <Icon name="phone" size={15} />
-                      <span style={{ fontSize: '12.5px' }}>{activeTask.clientPhone || '0812-9876-5432'} (PIC: Bpk. Haryanto)</span>
+                      <span style={{ fontSize: '12.5px' }}>
+                        {activeTask.clientPhone
+                          ? activeTask.clientPhone
+                          : 'Koordinasi via halaman Pekerjaan Saya & Pusat Keamanan'}
+                      </span>
                     </div>
                   </div>
                 </section>

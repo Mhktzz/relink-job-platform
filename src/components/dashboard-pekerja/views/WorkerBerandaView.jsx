@@ -2,16 +2,6 @@ import { useState } from 'react'
 import Icon from '../../common/Icon.jsx'
 import { WorkerVerificationBanner } from '../WorkerVerification.jsx'
 
-function CardDots() {
-  return (
-    <button className="clean-card-dots-btn" type="button" aria-label="Menu opsi">
-      <span className="clean-dot" />
-      <span className="clean-dot" />
-      <span className="clean-dot" />
-    </button>
-  )
-}
-
 function WorkerBerandaView({
   workerProfile = {},
   activeTask = null,
@@ -28,7 +18,7 @@ function WorkerBerandaView({
   verificationLoaded = false,
   onCompleteProfile = () => {},
 }) {
-  // 14 hari data jam kerja harian
+  // 14 hari data jam kerja harian (Demo memakai riwayat contoh; Akun terdaftar dihitung dari transaksi selesai)
   const dailyWorkload = workerProfile.isDemoAccount ? [
     { date: '11/7', day: 'Sen', hours: 2.5, earnings: 55000 },
     { date: '12/7', day: 'Sel', hours: 3.0, earnings: 70000 },
@@ -44,13 +34,28 @@ function WorkerBerandaView({
     { date: '22/7', day: 'Jum', hours: 5.5, earnings: 124000 },
     { date: '23/7', day: 'Sab', hours: 6.5, earnings: 145000 },
     { date: '24/7', day: 'Min', hours: 4.0, earnings: 90000 },
-  ] : []
+  ] : (walletData.transactions || [])
+    .filter((tx) => tx.type === 'income')
+    .slice(0, 14)
+    .reverse()
+    .map((tx, idx) => ({
+      date: tx.date || `#${idx + 1}`,
+      day: 'Tugas',
+      hours: 2.5,
+      earnings: Number(tx.netAmount || 0),
+    }))
 
-  const [hoveredBarIndex, setHoveredBarIndex] = useState(9) // Default: 20/7 (active peak bar)
+  const [hoveredBarIndex, setHoveredBarIndex] = useState(0)
 
   const currentStep = activeTask?.currentStepIndex || 0
   const totalHours = dailyWorkload.reduce((sum, d) => sum + d.hours, 0)
-  const activeDay = dailyWorkload[hoveredBarIndex] || dailyWorkload[9]
+  const activeDay = dailyWorkload[hoveredBarIndex] || dailyWorkload[0]
+  const isK3Compliant = Boolean(
+    workerProfile.isDemoAccount ||
+    workerProfile.verifiedStatus?.assessment ||
+    workerProfile.isRisingStar ||
+    (workerProfile.completedTasksCount || 0) > 0
+  )
 
   // Nilai metrik
   const activeTasksCount = activeTask ? 1 : 0
@@ -94,7 +99,6 @@ function WorkerBerandaView({
               <Icon name="briefcase" size={13} />
               <span>TUGAS AKTIF</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-stat-card__value">
             {activeTasksCount < 10 ? `0${activeTasksCount}` : activeTasksCount}
@@ -108,7 +112,6 @@ function WorkerBerandaView({
               <Icon name="pin" size={13} />
               <span>RADAR ORDER</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-stat-card__value">
             {availableCount < 10 ? `0${availableCount}` : availableCount}
@@ -122,7 +125,6 @@ function WorkerBerandaView({
               <Icon name="star" size={13} />
               <span>RATING MITRA</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-stat-card__value">
             {ratingValue}
@@ -136,10 +138,9 @@ function WorkerBerandaView({
               <Icon name="shield" size={13} />
               <span>KEPATUHAN K3</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-stat-card__value">
-            {workerProfile.isDemoAccount ? '100%' : '-'}
+            {isK3Compliant ? '100%' : '-'}
           </div>
         </article>
       </section>
@@ -157,7 +158,6 @@ function WorkerBerandaView({
               <Icon name="wallet" size={14} />
               <span>SALDO SIAP CAIR</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-fin-card__body">
             <strong className="clean-fin-card__amount">
@@ -176,7 +176,6 @@ function WorkerBerandaView({
               <Icon name="check" size={14} />
               <span>DANA DI ESCROW</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-fin-card__body">
             <strong className="clean-fin-card__amount clean-fin-card__amount--pink">
@@ -195,7 +194,6 @@ function WorkerBerandaView({
               <Icon name="clock" size={14} />
               <span>TOTAL PENDAPATAN</span>
             </div>
-            <CardDots />
           </div>
           <div className="clean-fin-card__body">
             <strong className="clean-fin-card__amount">

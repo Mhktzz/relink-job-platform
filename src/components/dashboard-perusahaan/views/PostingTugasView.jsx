@@ -7,6 +7,10 @@ function PostingTugasView({
   setNewTaskTitle,
   newTaskCategory,
   setNewTaskCategory,
+  newTaskLocation = '',
+  setNewTaskLocation = () => {},
+  newTaskDueDate = 'Hari ini, 18:00 WIB',
+  setNewTaskDueDate = () => {},
   newTaskWorkersNeeded,
   setNewTaskWorkersNeeded,
   setNewTaskIsTandem,
@@ -18,6 +22,8 @@ function PostingTugasView({
   setNewChecklistInput,
   addChecklistItem,
   estimatedBudget,
+  invitedWorker = null,
+  onClearInvitedWorker = () => {},
 }) {
   return (
     <main className="dashboard-content-flow">
@@ -27,6 +33,27 @@ function PostingTugasView({
           <p>Formulir posting kebutuhan UMKM dengan penyesuaian tier dan opsi Paket Tandem.</p>
         </div>
       </div>
+
+      {invitedWorker && (
+        <div className="tandem-callout" style={{ marginBottom: 0 }}>
+          <div className="tandem-callout__top" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Icon name="star" size={20} />
+              <div>
+                <strong>Mitra Dipilih dari Radar: {invitedWorker.name} ({invitedWorker.tier})</strong>
+                <p>Keahlian: {(invitedWorker.skills || []).join(', ')} · Tarif estimasi Rp{Number(invitedWorker.ratePerTask || 0).toLocaleString('id-ID')}/tugas</p>
+              </div>
+            </div>
+            <button
+              className="button button--outline-dark button--sm"
+              onClick={onClearInvitedWorker}
+              type="button"
+            >
+              Ganti / Umum
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="task-posting-layout">
         <form className="task-posting-form" onSubmit={handleCreateTask}>
@@ -75,6 +102,35 @@ function PostingTugasView({
                 type="number"
                 value={newTaskWorkersNeeded}
               />
+            </div>
+          </div>
+
+          <div className="form-row-2">
+            <div className="form-group">
+              <label htmlFor="task-location">Lokasi Pengerjaan Tugas</label>
+              <input
+                id="task-location"
+                onChange={(e) => setNewTaskLocation(e.target.value)}
+                placeholder="Contoh: Toko Kue Bu Rina, Jl. Tebet Timur No. 12"
+                required
+                type="text"
+                value={newTaskLocation}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="task-due-date">Target Selesai (Tenggat)</label>
+              <select
+                id="task-due-date"
+                onChange={(e) => setNewTaskDueDate(e.target.value)}
+                value={newTaskDueDate}
+              >
+                <option value="Hari ini, 15:00 WIB">Hari ini, 15:00 WIB</option>
+                <option value="Hari ini, 18:00 WIB">Hari ini, 18:00 WIB</option>
+                <option value="Hari ini, 21:00 WIB">Hari ini, 21:00 WIB</option>
+                <option value="Besok, 09:00 WIB">Besok, 09:00 WIB</option>
+                <option value="Besok, 17:00 WIB">Besok, 17:00 WIB</option>
+              </select>
             </div>
           </div>
 

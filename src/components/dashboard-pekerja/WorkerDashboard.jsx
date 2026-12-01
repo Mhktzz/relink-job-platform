@@ -72,6 +72,7 @@ function WorkerDashboard() {
   const [searchQuery, setSearchQuery] = useState('')
   const [actionSuccessMsg, setActionSuccessMsg] = useState('')
   const notifRef = useRef(null)
+  const searchInputRef = useRef(null)
 
   // Sinkronisasi menu aktif ke sessionStorage & URL query agar saat refresh tetap di halaman tersebut
   useEffect(() => {
@@ -213,6 +214,11 @@ function WorkerDashboard() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setShowNotifDropdown(false)
+        setShowUserDropdown(false)
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchInputRef.current?.focus()
       }
     }
     document.addEventListener('mousedown', handleOutsideClick)
@@ -397,7 +403,13 @@ function WorkerDashboard() {
     const rawId = task.id || task.task_code || `TSK-${Math.floor(100 + Math.random() * 900)}`
     const code = task.code || (String(rawId).startsWith('#') ? rawId : `#${rawId}`)
     const requiredTier = task.tier_requirement || task.tierRequirement || task.tier || 'Tier 1'
+    const isTandem = Boolean(task.isTandem || task.is_tandem || Number(task.workersNeeded || task.workers_needed || 1) >= 2)
     const locked = requiredTier === 'Tier 2' || requiredTier === 'Tier 3'
+    const tagText = isTandem
+      ? `Tim Tandem (${requiredTier})`
+      : locked
+        ? `Buka di ${requiredTier}`
+        : `Instan (${requiredTier})`
 
     return {
       id: rawId,
@@ -406,9 +418,14 @@ function WorkerDashboard() {
       code: code,
       title: task.title || 'Tugas Baru UMKM Sekitar',
       category: task.category || 'Operasional Toko',
-      tag: locked ? `Buka di ${requiredTier}` : `Instan (${requiredTier})`,
+      tag: tagText,
+      isTandem,
+      workersNeeded: Number(task.workersNeeded || task.workers_needed || 1),
       locked,
       clientName: task.business_name || task.clientName || 'Toko UMKM Terdaftar',
+      clientPhone: task.clientPhone || null,
+      location: task.location || task.location_address || 'Lokasi UMKM Terdaftar',
+      dueDate: task.dueDate || task.due_date || 'Hari ini, maks. 3 jam',
       distance: task.distance || '0.9 km',
       duration: task.duration || 'Sekitar 2–3 jam',
       grossHonor: budget,
@@ -541,8 +558,8 @@ function WorkerDashboard() {
               title: mappedJob.title,
               category: mappedJob.category,
               clientName: mappedJob.clientName,
-              clientPhone: '0812-9876-5432',
-              location: `${mappedJob.clientName}, Area Terdekat (${mappedJob.distance})`,
+              clientPhone: mappedJob.clientPhone || null,
+              location: mappedJob.location || `${mappedJob.clientName} (${mappedJob.distance})`,
               distance: mappedJob.distance,
               grossHonor: mappedJob.grossHonor,
               commissionRate: 0.08,
@@ -804,8 +821,8 @@ function WorkerDashboard() {
         title: task.title,
         category: task.category,
         clientName: task.clientName,
-        clientPhone: '0812-9876-5432',
-        location: `${task.clientName}, Area Terdekat (${task.distance})`,
+        clientPhone: task.clientPhone || null,
+        location: task.location || `${task.clientName} (${task.distance})`,
         distance: task.distance,
         grossHonor: task.grossHonor,
         commissionRate: 0.08,
@@ -815,7 +832,7 @@ function WorkerDashboard() {
         isEnRouteChecked: true,
         isInProgressChecked: false,
         escrowRef: `PGW-${Math.floor(100000 + Math.random() * 900000)}`,
-        deadline: 'Hari ini, maks. 3 jam',
+        deadline: task.dueDate || 'Hari ini, maks. 3 jam',
         checklist: (task.checklist || []).map((c, i) => ({
           id: `c-acc-${i}`,
           text: typeof c === 'string' ? c : c.text,
@@ -863,13 +880,21 @@ function WorkerDashboard() {
   }
 
   // Handler: Check-in Tiba di Lokasi Toko
-  function handleCheckInArrived() {
+  async function handleCheckInArrived() {
     if (!activeTask) return
     setActiveTask((prev) => ({
       ...prev,
       currentStepIndex: 2, // Pengerjaan Berlangsung
       isInProgressChecked: true,
     }))
+    const taskIdentifier = activeTask.db_id || activeTask.task_code || String(activeTask.id || '').replace(/^#/, '')
+    if (!isEmptyDemoWorker && taskIdentifier) {
+      await updateTaskInDb(taskIdentifier, {
+        status: 'in_progress',
+        workerId: workerProfile.id,
+        workerName: workerProfile.name || 'Mitra',
+      })
+    }
     showToast(`Check-in berhasil! Anda telah tiba di ${activeTask.clientName}. Silakan mulai mengerjakan checklist.`)
   }
 
@@ -913,6 +938,8 @@ function WorkerDashboard() {
         taskIdOrCode: taskIdentifier,
         workerId: workerProfile.id,
         photoUrl: updatedProof.photoUrl,
+        gpsLatitude: proofData?.gpsLatitude ?? -6.1754,
+        gpsLongitude: proofData?.gpsLongitude ?? 106.8272,
         note: updatedProof.note,
       })
     }
@@ -1240,6 +1267,7 @@ function WorkerDashboard() {
           <div className="topbar-search">
             <Icon name="search" size={16} />
             <input
+              ref={searchInputRef}
               aria-label="Cari tugas atau kategori"
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari tugas, kategori keahlian, atau toko sekitar..."
@@ -1646,6 +1674,7 @@ function WorkerDashboard() {
           isProcessing={isProcessing}
           onClose={() => setShowWithdrawModal(false)}
           onConfirm={handleWithdrawConfirm}
+          workerProfile={workerProfile}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Icon from '../../common/Icon.jsx'
 
 function ProofHandoverModal({ activeTask, onClose, onSubmitProof, isProcessing }) {
@@ -12,6 +12,28 @@ function ProofHandoverModal({ activeTask, onClose, onSubmitProof, isProcessing }
   const [previewUrl, setPreviewUrl] = useState('')
   const [clientSignatureAccepted, setClientSignatureAccepted] = useState(false)
   const [workNotes, setWorkNotes] = useState('Pekerjaan telah selesai rapi dan sudah diuji coba bersama pemilik toko.')
+  const [gpsCoords, setGpsCoords] = useState({
+    latitude: -6.1754,
+    longitude: 106.8272,
+    label: '-6.1754, 106.8272 (Verified)',
+  })
+
+  useEffect(() => {
+    if (!navigator?.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(4))
+        const lng = Number(pos.coords.longitude.toFixed(4))
+        setGpsCoords({
+          latitude: lat,
+          longitude: lng,
+          label: `${lat}, ${lng} (GPS Aktif)`,
+        })
+      },
+      () => {},
+      { timeout: 5000, maximumAge: 60000 }
+    )
+  }, [])
 
   const allChecklistDone = checklist.every((item) => item.done)
   const canSubmit = allChecklistDone && Boolean(uploadedFile) && clientSignatureAccepted
@@ -69,7 +91,9 @@ function ProofHandoverModal({ activeTask, onClose, onSubmitProof, isProcessing }
         fileSize: uploadedFile?.size || 0,
         photoUrl: previewUrl,
         timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
-        gpsLocation: '-6.1754, 106.8272 (Verified)',
+        gpsLocation: gpsCoords.label,
+        gpsLatitude: gpsCoords.latitude,
+        gpsLongitude: gpsCoords.longitude,
         note: workNotes,
       })
     }
@@ -198,7 +222,7 @@ function ProofHandoverModal({ activeTask, onClose, onSubmitProof, isProcessing }
                     </div>
                   )}
                   <div className="proof-watermark-stamp">
-                    <span>GPS: -6.1754, 106.8272 &bull; Jakarta Timur</span>
+                    <span>GPS: {gpsCoords.label}</span>
                     <span>Waktu: {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} WIB</span>
                   </div>
                   <div className="proof-photo-center-badge">

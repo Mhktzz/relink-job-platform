@@ -316,6 +316,7 @@ function ClientDashboard() {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false)
   const [readNotifIds, setReadNotifIds] = useState([])
   const notifRef = useRef(null)
+  const searchInputRef = useRef(null)
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -326,47 +327,16 @@ function ClientDashboard() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setShowNotifDropdown(false)
+        setShowUserMenu(false)
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchInputRef.current?.focus()
       }
     }
     document.addEventListener('mousedown', handleOutsideClick)
     document.addEventListener('keydown', handleKeyDown)
-    // Notifikasi Dinamis untuk Topbar UMKM
-  const clientNotifications = [
-    ...dueWeekTasks.map((task) => ({
-      id: `notif-review-${task.id}`,
-      type: 'proof_submitted',
-      title: 'Bukti Kerja Menunggu Review',
-      message: `${task.workerName || 'Mitra'} telah mengirim bukti untuk tugas "${task.title}".`,
-      createdAt: task.dueDate || 'Baru saja',
-      action: () => {
-        setSelectedProofTask(task)
-        setShowProofModal(true)
-      },
-    })),
-    ...escrowTransactions
-      .filter((tx) => tx.status === 'disputed')
-      .map((tx) => ({
-        id: `notif-dispute-${tx.id}`,
-        type: 'payout',
-        title: 'Sengketa Dalam Mediasi',
-        message: `Transaksi ${tx.id} (${tx.taskTitle}) sedang ditinjau tim mediasi Relink.`,
-        createdAt: tx.createdAt || 'Hari ini',
-        action: () => setCurrentMenu('escrow'),
-      })),
-    ...currentTasks.slice(0, 3).map((task) => ({
-      id: `notif-active-${task.id}`,
-      type: 'info',
-      title: 'Tugas Sedang Berjalan',
-      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
-      createdAt: task.dueDate || 'Hari ini',
-      action: () => handleOpenTaskDetail(task, 'beranda'),
-    })),
-  ]
-  const unreadClientNotifCount = clientNotifications.filter(
-    (n) => !readNotifIds.includes(n.id)
-  ).length
-
-  return () => {
+    return () => {
       document.removeEventListener('mousedown', handleOutsideClick)
       document.removeEventListener('keydown', handleKeyDown)
     }
@@ -595,43 +565,7 @@ function ClientDashboard() {
       console.warn('[Relink] Realtime subscription init error:', e)
     }
 
-    // Notifikasi Dinamis untuk Topbar UMKM
-  const clientNotifications = [
-    ...dueWeekTasks.map((task) => ({
-      id: `notif-review-${task.id}`,
-      type: 'proof_submitted',
-      title: 'Bukti Kerja Menunggu Review',
-      message: `${task.workerName || 'Mitra'} telah mengirim bukti untuk tugas "${task.title}".`,
-      createdAt: task.dueDate || 'Baru saja',
-      action: () => {
-        setSelectedProofTask(task)
-        setShowProofModal(true)
-      },
-    })),
-    ...escrowTransactions
-      .filter((tx) => tx.status === 'disputed')
-      .map((tx) => ({
-        id: `notif-dispute-${tx.id}`,
-        type: 'payout',
-        title: 'Sengketa Dalam Mediasi',
-        message: `Transaksi ${tx.id} (${tx.taskTitle}) sedang ditinjau tim mediasi Relink.`,
-        createdAt: tx.createdAt || 'Hari ini',
-        action: () => setCurrentMenu('escrow'),
-      })),
-    ...currentTasks.slice(0, 3).map((task) => ({
-      id: `notif-active-${task.id}`,
-      type: 'info',
-      title: 'Tugas Sedang Berjalan',
-      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
-      createdAt: task.dueDate || 'Hari ini',
-      action: () => handleOpenTaskDetail(task, 'beranda'),
-    })),
-  ]
-  const unreadClientNotifCount = clientNotifications.filter(
-    (n) => !readNotifIds.includes(n.id)
-  ).length
-
-  return () => {
+    return () => {
       isMounted = false
       if (realtimeChannel) supabase.removeChannel(realtimeChannel)
     }
@@ -640,6 +574,10 @@ function ClientDashboard() {
   // Form State untuk Buat Tugas Baru
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskCategory, setNewTaskCategory] = useState('operasional')
+  const [newTaskLocation, setNewTaskLocation] = useState(
+    () => (currentUser?.business_name ? `${currentUser.business_name}` : '')
+  )
+  const [newTaskDueDate, setNewTaskDueDate] = useState('Hari ini, 18:00 WIB')
   const [newTaskWorkersNeeded, setNewTaskWorkersNeeded] = useState(1)
   const [newTaskIsTandem, setNewTaskIsTandem] = useState(false)
   const [newTaskChecklist, setNewTaskChecklist] = useState([
@@ -648,8 +586,29 @@ function ClientDashboard() {
   ])
   const [newChecklistInput, setNewChecklistInput] = useState('')
   const [selectedTierLevel, setSelectedTierLevel] = useState('tier_1')
+  const [invitedWorker, setInvitedWorker] = useState(null)
 
-  const baseRate = newTaskCategory === 'teknis' ? 95000 : newTaskCategory === 'operasional' ? 50000 : 45000
+  useEffect(() => {
+    if (accountSettings?.address || currentUser?.business_name) {
+      const fullLocation = [
+        currentUser?.business_name,
+        accountSettings?.address,
+        accountSettings?.city,
+      ]
+        .filter(Boolean)
+        .join(', ')
+      if (fullLocation && !newTaskLocation) {
+        setNewTaskLocation(fullLocation)
+      }
+    }
+  }, [accountSettings?.address, accountSettings?.city, currentUser?.business_name])
+
+  const tierCategoryRateMap = {
+    tier_1: { operasional: 35000, administrasi: 45000, teknis: 65000 },
+    tier_2: { operasional: 45000, administrasi: 55000, teknis: 85000 },
+    tier_3: { operasional: 60000, administrasi: 75000, teknis: 110000 },
+  }
+  const baseRate = tierCategoryRateMap[selectedTierLevel]?.[newTaskCategory] || 45000
   const estimatedBudget = newTaskIsTandem
     ? Math.round((baseRate * 1.5 + baseRate * 0.8 * (newTaskWorkersNeeded - 1)) * 1.0)
     : baseRate * newTaskWorkersNeeded
@@ -706,7 +665,8 @@ function ClientDashboard() {
   // Handler: Approve Bukti Kerja & TTD
   async function handleApproveProof(taskToApprove) {
     if (!signatureApproved) {
-      alert('Silakan centang persetujuan tanda tangan digital sebelum mencairkan dana.')
+      setActionSuccessMsg('Silakan centang persetujuan tanda tangan digital sebelum mencairkan dana.')
+      setTimeout(() => setActionSuccessMsg(''), 4000)
       return
     }
 
@@ -765,7 +725,8 @@ function ClientDashboard() {
       })
     } catch (error) {
       console.error('[Relink Escrow] Gagal menyelesaikan pekerjaan:', error)
-      alert(`Pekerjaan belum dapat diselesaikan: ${error.message}`)
+      setActionSuccessMsg(`Pekerjaan belum dapat diselesaikan: ${error.message}`)
+      setTimeout(() => setActionSuccessMsg(''), 5000)
     }
   }
 
@@ -818,7 +779,8 @@ function ClientDashboard() {
       })
     } catch (error) {
       console.error('[Relink Escrow] Gagal melepas dana:', error)
-      alert(`Dana belum berhasil dilepas: ${error.message}`)
+      setActionSuccessMsg(`Dana belum berhasil dilepas: ${error.message}`)
+      setTimeout(() => setActionSuccessMsg(''), 5000)
     } finally {
       setIsReleasingEscrow(false)
     }
@@ -828,7 +790,8 @@ function ClientDashboard() {
   async function handleReportDispute(e) {
     e.preventDefault()
     if (!disputeReason.trim()) {
-      alert('Silakan tuliskan kriteria yang belum sesuai atau kendala yang dihadapi.')
+      setActionSuccessMsg('Silakan tuliskan kriteria yang belum sesuai atau kendala yang dihadapi.')
+      setTimeout(() => setActionSuccessMsg(''), 4000)
       return
     }
     if (!demoAccount && selectedEscrow?.id) {
@@ -895,7 +858,7 @@ function ClientDashboard() {
       escrowFilterTab === 'all'
         ? true
         : tx.status === escrowFilterTab || (escrowFilterTab === 'review' && tx.status === 'under_review')
-    const q = (escrowSearchQuery || '').toLowerCase()
+    const q = (escrowSearchQuery || searchQuery || '').toLowerCase()
     const id = (tx.id || '').toLowerCase()
     const taskTitle = (tx.taskTitle || '').toLowerCase()
     const workerName = (tx.workerName || tx.mitraName || '').toLowerCase()
@@ -912,13 +875,16 @@ function ClientDashboard() {
   async function handleCreateTask(e) {
     e.preventDefault()
     if (!newTaskTitle.trim()) {
-      alert('Judul tugas tidak boleh kosong.')
+      setActionSuccessMsg('Judul tugas tidak boleh kosong.')
+      setTimeout(() => setActionSuccessMsg(''), 4000)
       return
     }
 
     const generatedCode = `TSK-${Math.floor(100 + Math.random() * 900)}`
     const generatedEscrowCode = `ESC-${Math.floor(1000 + Math.random() * 9000)}`
     const tierLabel = selectedTierLevel === 'tier_3' ? 'Tier 3' : selectedTierLevel === 'tier_2' ? 'Tier 2' : 'Tier 1'
+    const resolvedLocation = newTaskLocation.trim() || currentUser?.business_name || 'Lokasi UMKM Terdaftar'
+    const resolvedDueDate = newTaskDueDate || 'Hari ini, 18:00 WIB'
     unmarkDeletedTask(generatedCode)
 
     const createdTask = {
@@ -928,15 +894,19 @@ function ClientDashboard() {
       code: `#${generatedCode}`,
       statusBadge: 'In Progress',
       title: newTaskTitle,
-      category: newTaskCategory === 'teknis' ? 'Teknis & Perangkat' : 'Operasional Toko',
+      category: newTaskCategory === 'teknis' ? 'Teknis & Perangkat' : newTaskCategory === 'administrasi' ? 'Administrasi' : 'Operasional Toko',
       description: 'Tugas baru diposting ke radar mitra sekitar dalam radius 1–5 km.',
       priority: 'Urgent',
       tier: tierLabel,
+      workersNeeded: newTaskWorkersNeeded,
+      isTandem: newTaskIsTandem,
+      location: resolvedLocation,
+      dueDate: resolvedDueDate,
       column: 'current',
-      workerName: 'Mitra Terdekat',
+      workerName: invitedWorker ? `${invitedWorker.name} (Undangan)` : 'Mitra Terdekat',
       workerPhoto: technicianPhoto,
       budget: estimatedBudget,
-      dateRange: 'Hari ini',
+      dateRange: resolvedDueDate,
       acceptanceChecklist: newTaskChecklist.map((item, idx) => ({
         id: `c-new-${idx}`,
         text: item,
@@ -951,11 +921,11 @@ function ClientDashboard() {
       id: generatedEscrowCode,
       taskId: generatedCode,
       taskTitle: newTaskTitle,
-      workerName: 'Mitra Terdekat (Pencarian)',
+      workerName: invitedWorker ? invitedWorker.name : 'Mitra Terdekat (Pencarian)',
       tier: tierLabel,
       amount: estimatedBudget,
-      platformFee: 4000,
-      guaranteeFee: 1000,
+      platformFee: 2500,
+      guaranteeFee: 0,
       date: 'Hari ini',
       status: 'held',
       statusLabel: 'Tertahan di Escrow Relink',
@@ -975,6 +945,8 @@ function ClientDashboard() {
       workersNeeded: newTaskWorkersNeeded,
       isTandem: newTaskIsTandem,
       checklist: newTaskChecklist,
+      location: resolvedLocation,
+      dueDate: resolvedDueDate,
       clientId: currentUser?.id,
     })
 
@@ -995,6 +967,7 @@ function ClientDashboard() {
     setNewTaskTitle('')
     setNewTaskWorkersNeeded(1)
     setNewTaskIsTandem(false)
+    setInvitedWorker(null)
     setCurrentMenu('kanban')
     setActionSuccessMsg(`Tugas baru #${generatedCode} berhasil diposting! Dana Rp${estimatedBudget.toLocaleString('id-ID')} diamankan di Escrow Relink.`)
     setTimeout(() => setActionSuccessMsg(''), 5000)
@@ -1215,6 +1188,7 @@ function ClientDashboard() {
           <div className="topbar-search">
             <Icon name="search" size={16} />
             <input
+              ref={searchInputRef}
               aria-label="Cari tugas atau mitra"
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search product, task, or mitra..."
@@ -1379,6 +1353,17 @@ function ClientDashboard() {
                     className="dropdown-item"
                     onClick={() => {
                       setShowUserMenu(false)
+                      setCurrentMenu('data_tugas')
+                    }}
+                    type="button"
+                  >
+                    <Icon name="sliders" size={16} />
+                    <span>Kelola Data Tugas</span>
+                  </button>
+                  <button
+                    className="dropdown-item"
+                    onClick={() => {
+                      setShowUserMenu(false)
                       setCurrentMenu('pengaturan')
                     }}
                     type="button"
@@ -1456,6 +1441,7 @@ function ClientDashboard() {
 
         {currentMenu === 'data_tugas' && (
           <DataTugasView
+            globalSearchQuery={searchQuery}
             onDeleteTask={setTaskToDelete}
             onEditTask={setTaskToEdit}
             onOpenTaskDetail={(task) => handleOpenTaskDetail(task, 'data_tugas')}
@@ -1489,6 +1475,15 @@ function ClientDashboard() {
 
         {currentMenu === 'radar' && (
           <RadarMitraView
+            globalSearchQuery={searchQuery}
+            onSelectWorker={(worker) => {
+              setInvitedWorker(worker)
+              setNewTaskTitle(`Bantuan Jasa ${worker.role} bersama ${worker.name}`)
+              setSelectedTierLevel(
+                worker.tier === 'Tier 3' ? 'tier_3' : worker.tier === 'Tier 2' ? 'tier_2' : 'tier_1'
+              )
+              setCurrentMenu('new_task')
+            }}
             setCurrentMenu={setCurrentMenu}
             setNewTaskTitle={setNewTaskTitle}
             workers={nearbyWorkers}
@@ -1500,17 +1495,23 @@ function ClientDashboard() {
             addChecklistItem={addChecklistItem}
             estimatedBudget={estimatedBudget}
             handleCreateTask={handleCreateTask}
+            invitedWorker={invitedWorker}
             newChecklistInput={newChecklistInput}
             newTaskCategory={newTaskCategory}
             newTaskChecklist={newTaskChecklist}
+            newTaskDueDate={newTaskDueDate}
+            newTaskLocation={newTaskLocation}
             newTaskTitle={newTaskTitle}
             newTaskWorkersNeeded={newTaskWorkersNeeded}
+            onClearInvitedWorker={() => setInvitedWorker(null)}
             removeChecklistItem={removeChecklistItem}
             selectedTierLevel={selectedTierLevel}
             setCurrentMenu={setCurrentMenu}
             setNewChecklistInput={setNewChecklistInput}
             setNewTaskCategory={setNewTaskCategory}
+            setNewTaskDueDate={setNewTaskDueDate}
             setNewTaskIsTandem={setNewTaskIsTandem}
+            setNewTaskLocation={setNewTaskLocation}
             setNewTaskTitle={setNewTaskTitle}
             setNewTaskWorkersNeeded={setNewTaskWorkersNeeded}
             setSelectedTierLevel={setSelectedTierLevel}
@@ -1604,6 +1605,18 @@ function ClientDashboard() {
             <Icon name="plus" size={20} />
           </div>
           <span>Posting</span>
+        </button>
+
+        <button
+          className={`bottom-nav-item${currentMenu === 'data_tugas' ? ' bottom-nav-item--active' : ''}`}
+          onClick={() => {
+            setCurrentMenu('data_tugas')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          type="button"
+        >
+          <Icon name="sliders" size={20} />
+          <span>Data</span>
         </button>
 
         <button

@@ -19,6 +19,7 @@ function DataTugasView({
   onOpenTaskDetail,
   onEditTask,
   onDeleteTask,
+  globalSearchQuery = '',
 }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'In Progress' | 'Proof Review' | 'Completed'
@@ -46,7 +47,7 @@ function DataTugasView({
 
   // Filter Data Tugas
   const filteredTasks = tasks.filter((task) => {
-    const q = searchQuery.toLowerCase().trim()
+    const q = (searchQuery || globalSearchQuery).toLowerCase().trim()
     const matchesSearch =
       !q ||
       (task.title || '').toLowerCase().includes(q) ||
@@ -92,7 +93,10 @@ function DataTugasView({
   async function handleSaveEdit(e) {
     e.preventDefault()
     if (!editTitle.trim()) {
-      alert('Judul tugas tidak boleh kosong.')
+      if (setActionSuccessMsg) {
+        setActionSuccessMsg('Judul tugas tidak boleh kosong.')
+        setTimeout(() => setActionSuccessMsg(''), 4000)
+      }
       return
     }
 

@@ -117,6 +117,12 @@ function BerandaView({
 
   return (
     <main className="dashboard-content-flow">
+      <div className="content-heading-bar">
+        <div>
+          <h1>Beranda &amp; Ringkasan Operasional</h1>
+          <p>Pantau aktivitas tugas harian, mitra aktif, dan status dana escrow toko Anda secara realtime.</p>
+        </div>
+      </div>
 
       {/* 4 KARTU STATISTIK UTAMA (Realtime Berdasarkan State Database) */}
       <div className="summary-metrics-grid">

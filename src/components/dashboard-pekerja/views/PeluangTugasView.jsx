@@ -18,11 +18,11 @@ function PeluangTugasView({
 
   const filteredJobs = availableJobs.filter((job) => {
     const jobTag = job.tag || ''
-    const jobCategory = job.category || ''
+    const jobCategory = (job.category || '').toLowerCase()
 
     if (activeTab === 'tier1' && !jobTag.includes('Tier 1')) return false
-    if (activeTab === 'tandem' && !jobTag.includes('Tandem')) return false
-    if (activeTab === 'teknis' && jobCategory !== 'Teknis & Perangkat') return false
+    if (activeTab === 'tandem' && !job.isTandem && !jobTag.includes('Tandem')) return false
+    if (activeTab === 'teknis' && !jobCategory.includes('teknis') && !jobCategory.includes('kasir')) return false
 
     const distNum = parseFloat(job.distance) || 0
     if (maxDistance === '1km' && distNum > 1.0) return false
