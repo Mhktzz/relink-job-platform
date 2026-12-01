@@ -9,6 +9,7 @@ function TaskDetailView({
   onBack,
   previousMenu = 'kanban',
   onOpenProofModal,
+  onOpenChat,
   onEditTask,
   onDeleteTask,
   onToggleChecklist,
@@ -193,6 +194,18 @@ function TaskDetailView({
         </button>
 
         <div className="task-detail-nav-actions">
+          {onOpenChat && (
+            <button
+              className="btn-nav-action-navy"
+              onClick={() => onOpenChat(task)}
+              title="Koordinasi & Chat Realtime dengan Mitra"
+              type="button"
+            >
+              <Icon name="chat" size={13} />
+              <span>Chat Mitra</span>
+            </button>
+          )}
+
           {onEditTask && normalizedStatus !== 'Completed' && (
             <button
               className="btn-nav-action-navy"

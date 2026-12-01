@@ -35,42 +35,55 @@ function RadarMitraView({
         </div>
       </div>
 
-      <div className="data-tugas-toolbar" style={{ marginBottom: '4px' }}>
-        <div className="data-filter-tabs">
-          {[
-            { id: 'all', label: `Semua Tier (${workers.length})` },
-            { id: 'Tier 1', label: 'Tier 1 (Basic)' },
-            { id: 'Tier 2', label: 'Tier 2 (Terverifikasi)' },
-            { id: 'Tier 3', label: 'Tier 3 (Pro)' },
-          ].map((tab) => (
+      <section className="radar-filter-toolbar">
+        <div className="escrow-ledger-header">
+          <div className="escrow-filter-tabs">
+            {[
+              { id: 'all', label: `Semua Tier (${workers.length})` },
+              { id: 'Tier 1', label: 'Tier 1 (Basic)' },
+              { id: 'Tier 2', label: 'Tier 2 (Terverifikasi)' },
+              { id: 'Tier 3', label: 'Tier 3 (Pro)' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                className={`escrow-tab-btn${tierFilter === tab.id ? ' escrow-tab-btn--active' : ''}`}
+                onClick={() => setTierFilter(tab.id)}
+                type="button"
+              >
+                {tab.label}
+              </button>
+            ))}
             <button
-              key={tab.id}
-              className={`filter-tab-btn${tierFilter === tab.id ? ' filter-tab-btn--active' : ''}`}
-              onClick={() => setTierFilter(tab.id)}
+              className={`escrow-tab-btn${instantOnly ? ' escrow-tab-btn--active' : ''}`}
+              onClick={() => setInstantOnly((prev) => !prev)}
               type="button"
             >
-              {tab.label}
+              Siap Kerja Instan
             </button>
-          ))}
-          <button
-            className={`filter-tab-btn${instantOnly ? ' filter-tab-btn--active' : ''}`}
-            onClick={() => setInstantOnly((prev) => !prev)}
-            type="button"
-          >
-            Siap Kerja Instan
-          </button>
-        </div>
+          </div>
 
-        <div className="task-search-pill">
-          <Icon name="search" size={14} />
-          <input
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Cari nama mitra atau keahlian..."
-            type="text"
-            value={localSearch}
-          />
+          <div className="escrow-search-box">
+            <Icon name="search" size={15} />
+            <input
+              aria-label="Cari mitra terdekat"
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Cari nama mitra atau keahlian..."
+              type="text"
+              value={localSearch}
+            />
+            {localSearch && (
+              <button
+                aria-label="Hapus pencarian mitra"
+                className="btn-clear-escrow-search"
+                onClick={() => setLocalSearch('')}
+                type="button"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {filteredWorkers.length === 0 ? (
         <div className="recent-orders-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
@@ -81,73 +94,114 @@ function RadarMitraView({
         </div>
       ) : (
       <div className="nearby-workers-grid">
-        {filteredWorkers.map((worker) => (
-          <article
-            className={`worker-card${worker.isRisingStar ? ' worker-card--rising-star' : ''}`}
-            key={worker.id}
-          >
-            {worker.isRisingStar && (
-              <div className="rising-star-banner">
-                <Icon name="star" size={14} />
-                <span>SLOT RISING STAR (30%) · TES SKOR 100%</span>
-              </div>
-            )}
+        {filteredWorkers.map((worker) => {
+          const isInstant = worker.status === 'Siap Kerja Instan'
+          const tierSlug = worker.tier.toLowerCase().replace(/\s+/g, '-')
 
-            <div className="worker-card__top">
-              <img alt={worker.name} className="worker-card__photo" src={worker.photo} />
-              <div className="worker-card__info">
-                <div className="worker-tier-badge">
-                  <span className={`badge-pill badge-pill--${worker.tier.toLowerCase().replace(' ', '-')}`}>
+          return (
+            <article
+              className={`worker-card${worker.isRisingStar ? ' worker-card--rising-star' : ''}`}
+              key={worker.id}
+            >
+              {/* Header: Avatar + Nama + Badge Status */}
+              <div className="worker-card__header">
+                <div className="worker-card__identity">
+                  <div className="worker-avatar-wrap">
+                    <img alt={worker.name} className="worker-card__photo" src={worker.photo} />
+                    {isInstant && (
+                      <span
+                        className="worker-online-dot"
+                        title="Siap Kerja Instan"
+                      />
+                    )}
+                  </div>
+
+                  <div className="worker-card__title-group">
+                    <div className="worker-name-row">
+                      <h3>{worker.name}</h3>
+                      <span
+                        className="worker-verified-icon"
+                        title="KTP & Kuis SOP Terverifikasi"
+                      >
+                        <Icon name="check-circle" size={14} />
+                      </span>
+                    </div>
+                    <p className="worker-role">{worker.role}</p>
+                  </div>
+                </div>
+
+                <div className="worker-card__top-badges">
+                  {worker.isRisingStar && (
+                    <span className="rising-star-chip">
+                      <Icon name="star" size={11} />
+                      <span>Rising Star</span>
+                    </span>
+                  )}
+                  <span className={`badge-pill badge-pill--${tierSlug}`}>
                     {worker.tier}
                   </span>
-                  <span className="worker-distance">{worker.distance}</span>
-                </div>
-                <h3>{worker.name}</h3>
-                <p className="worker-role">{worker.role}</p>
-                <div className="worker-rating">
-                  Rating: <strong>{worker.rating}</strong> ({worker.completedJobs} tugas selesai)
                 </div>
               </div>
-            </div>
 
-            <div className="worker-card__badges">
-              {worker.verifiedBadges.map((badge) => (
-                <span className="verified-tag" key={badge}>
-                  ✓ {badge}
+              {/* Meta Ringkas: Rating, Pengalaman, Jarak, Ketersediaan */}
+              <div className="worker-meta-strip">
+                <span className="worker-meta-item worker-meta-item--rating">
+                  <Icon name="star" size={13} />
+                  <strong>{worker.rating}</strong>
+                  <small>({worker.completedJobs} tugas)</small>
                 </span>
-              ))}
-            </div>
-
-            <div className="worker-card__skills">
-              {worker.skills.map((skill) => (
-                <span className="skill-pill" key={skill}>
-                  {skill}
+                <span className="worker-meta-dot" />
+                <span className="worker-meta-item">
+                  <Icon name="pin" size={13} />
+                  <span>{worker.distance}</span>
                 </span>
-              ))}
-            </div>
-
-            <div className="worker-card__footer">
-              <div className="worker-rate">
-                <small>Estimasi Tarif</small>
-                <strong>Rp{worker.ratePerTask.toLocaleString('id-ID')}<small>/tugas</small></strong>
+                {isInstant && (
+                  <>
+                    <span className="worker-meta-dot" />
+                    <span className="worker-meta-item worker-meta-item--instant">
+                      <Icon name="bolt" size={12} />
+                      <span>Siap Instan</span>
+                    </span>
+                  </>
+                )}
               </div>
-              <button
-                className="button button--pink button--sm"
-                onClick={() => {
-                  if (onSelectWorker) {
-                    onSelectWorker(worker)
-                  } else {
-                    setNewTaskTitle(`Bantuan Jasa bersama ${worker.name}`)
-                    setCurrentMenu('new_task')
-                  }
-                }}
-                type="button"
-              >
-                Pilih Mitra Ini
-              </button>
-            </div>
-          </article>
-        ))}
+
+              {/* Keahlian Utama */}
+              <div className="worker-card__skills">
+                {worker.skills.map((skill) => (
+                  <span className="skill-pill" key={skill}>
+                    {skill}
+                  </span>
+                ))}
+              </div>
+
+              {/* Footer: Tarif & Aksi */}
+              <div className="worker-card__footer">
+                <div className="worker-rate">
+                  <small>Estimasi Tarif</small>
+                  <strong>
+                    Rp{worker.ratePerTask.toLocaleString('id-ID')}
+                    <small>/tugas</small>
+                  </strong>
+                </div>
+                <button
+                  className="button button--pink button--sm"
+                  onClick={() => {
+                    if (onSelectWorker) {
+                      onSelectWorker(worker)
+                    } else {
+                      setNewTaskTitle(`Bantuan Jasa bersama ${worker.name}`)
+                      setCurrentMenu('new_task')
+                    }
+                  }}
+                  type="button"
+                >
+                  Pilih Mitra
+                </button>
+              </div>
+            </article>
+          )
+        })}
       </div>
       )}
     </main>

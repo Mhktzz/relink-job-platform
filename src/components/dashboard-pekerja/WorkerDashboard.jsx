@@ -25,6 +25,13 @@ import PeluangTugasView from './views/PeluangTugasView.jsx'
 import TierReputasiView from './views/TierReputasiView.jsx'
 import DompetMitraView from './views/DompetMitraView.jsx'
 import KeamananSopView from './views/KeamananSopView.jsx'
+import TaskChatView from '../common/TaskChatView.jsx'
+import {
+  buildChatRoomKey,
+  fetchChatMessages,
+  readLocalChatMessages,
+  subscribeToRealtimeChat,
+} from '../../lib/chatService.js'
 
 import AmbilTugasModal from './modals/AmbilTugasModal.jsx'
 import ProofHandoverModal from './modals/ProofHandoverModal.jsx'
@@ -73,6 +80,63 @@ function WorkerDashboard() {
   const [actionSuccessMsg, setActionSuccessMsg] = useState('')
   const notifRef = useRef(null)
   const searchInputRef = useRef(null)
+  const currentMenuRef = useRef(currentMenu)
+  const typingTimerRef = useRef(null)
+
+  const [chatMessages, setChatMessages] = useState(() =>
+    readLocalChatMessages({ includeDemoSeed: useDemoData })
+  )
+  const [selectedChatRoomKey, setSelectedChatRoomKey] = useState('')
+  const [chatTypingState, setChatTypingState] = useState(null)
+
+  useEffect(() => {
+    currentMenuRef.current = currentMenu
+  }, [currentMenu])
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadInitialChat() {
+      const list = await fetchChatMessages({
+        includeDemoSeed: useDemoData,
+        useSupabase: !isEmptyDemoWorker,
+      })
+      if (isMounted) setChatMessages(list)
+    }
+
+    loadInitialChat()
+
+    const unsubscribe = subscribeToRealtimeChat({
+      onMessagesChange: () => {
+        if (!isMounted) return
+        setChatMessages(readLocalChatMessages({ includeDemoSeed: useDemoData }))
+      },
+      onNewIncomingMessage: (msg) => {
+        if (!isMounted || msg.sender_role !== 'klien') return
+        if (currentMenuRef.current !== 'chat') {
+          showToast(
+            `Pesan baru dari ${msg.sender_name || 'Perusahaan'}: "${String(msg.content || '').slice(0, 60)}"`
+          )
+        }
+      },
+      onTypingChange: (payload) => {
+        if (!isMounted || payload.sender_role === 'mitra') return
+        setChatTypingState(payload.is_typing ? payload : null)
+        if (typingTimerRef.current) clearTimeout(typingTimerRef.current)
+        if (payload.is_typing) {
+          typingTimerRef.current = setTimeout(() => {
+            if (isMounted) setChatTypingState(null)
+          }, 3000)
+        }
+      },
+    })
+
+    return () => {
+      isMounted = false
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current)
+      unsubscribe()
+    }
+  }, [isEmptyDemoWorker, useDemoData])
 
   // Sinkronisasi menu aktif ke sessionStorage & URL query agar saat refresh tetap di halaman tersebut
   useEffect(() => {
@@ -272,6 +336,17 @@ function WorkerDashboard() {
 
   const unreadNotifCount = notifications.filter((item) => !item.read).length
 
+  const visibleChatRoomKeys = new Set(
+    [activeTask, ...availableJobs].filter(Boolean).map((t) => buildChatRoomKey(t))
+  )
+  const unreadChatCount = chatMessages.filter(
+    (m) =>
+      m.sender_role === 'klien' &&
+      !m.is_read &&
+      (visibleChatRoomKeys.has(m.room_key) ||
+        (workerProfile.id && String(m.worker_id || '') === String(workerProfile.id)))
+  ).length
+
   useEffect(() => {
     try {
       localStorage.setItem(walletStorageKey, JSON.stringify(walletData))
@@ -345,16 +420,29 @@ function WorkerDashboard() {
             .maybeSingle(),
         ])
 
-        if (error) throw error
+        const isMissingVerifTable =
+          error &&
+          (error.code === 'PGRST205' ||
+            error.code === '42P01' ||
+            error.status === 404 ||
+            String(error.message || '').toLowerCase().includes('schema cache'))
+
+        if (error && !isMissingVerifTable) throw error
         if (isMounted) {
-          const isKtpDone = Boolean(verificationRow)
           const meta = user.user_metadata || {}
+          let localVerif = null
+          try {
+            const raw = localStorage.getItem(`relink_worker_verification_${user.id}`)
+            if (raw) localVerif = JSON.parse(raw)
+          } catch {}
+          const metaVerif = meta.worker_verification || localVerif
+          const isKtpDone = Boolean(verificationRow || (isMissingVerifTable && metaVerif?.submitted))
           const isAssessmentDone = Boolean(meta.assessment_passed || profileRow?.trust_score >= 100)
           const isRising = Boolean(meta.is_rising_star || profileRow?.trust_score >= 100)
           setVerificationComplete(isKtpDone)
           setWorkerProfile((prev) => ({
             ...prev,
-            name: verificationRow?.full_name || profileRow?.full_name || prev.name,
+            name: verificationRow?.full_name || metaVerif?.fullName || profileRow?.full_name || prev.name,
             tier: profileRow?.tier || prev.tier,
             trustScore: profileRow?.trust_score ?? prev.trustScore,
             isRisingStar: isRising || prev.isRisingStar,
@@ -754,7 +842,26 @@ function WorkerDashboard() {
         { onConflict: 'user_id' }
       )
 
-      if (error) {
+      const isMissingVerifTable =
+        error &&
+        (error.code === 'PGRST205' ||
+          error.code === '42P01' ||
+          error.status === 404 ||
+          String(error.message || '').toLowerCase().includes('schema cache'))
+
+      if (isMissingVerifTable) {
+        const verifPayload = {
+          fullName: form.fullName,
+          domicile: form.domicile,
+          maritalStatus: form.maritalStatus,
+          submitted: true,
+          submittedAt: new Date().toISOString(),
+        }
+        try {
+          localStorage.setItem(`relink_worker_verification_${user.id}`, JSON.stringify(verifPayload))
+        } catch {}
+        await supabase.auth.updateUser({ data: { worker_verification: verifPayload } })
+      } else if (error) {
         console.error('Gagal menyimpan data verifikasi mitra:', error)
         throw new Error(`Data belum berhasil dikirim: ${error.message}`)
       }
@@ -1201,23 +1308,16 @@ function WorkerDashboard() {
             </button>
 
             <button
-              className="sidebar-nav-item"
-              onClick={() => {
-                if (activeTask?.clientPhone) {
-                  window.open(
-                    `https://wa.me/${activeTask.clientPhone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(activeTask.clientName)},%20saya%20${encodeURIComponent(workerProfile.name)}%20dari%20Relink%20terkait%20tugas%20${encodeURIComponent(activeTask.title)}.`,
-                    '_blank'
-                  )
-                } else {
-                  showToast('Belum ada chat aktif dari pemesan tugas.')
-                }
-              }}
-              title="Chat dengan Klien & Tim Relink"
+              className={`sidebar-nav-item${currentMenu === 'chat' ? ' sidebar-nav-item--active' : ''}`}
+              onClick={() => setCurrentMenu('chat')}
+              title="Chat & Koordinasi Panduan Tugas dengan Perusahaan"
               type="button"
             >
               <Icon name="chat" size={18} />
               {isSidebarExpanded && <span>Chat</span>}
-              {isSidebarExpanded && useDemoData && <span className="nav-counter-pill">2</span>}
+              {isSidebarExpanded && unreadChatCount > 0 && (
+                <span className="nav-counter-pill">{unreadChatCount}</span>
+              )}
             </button>
 
             <button
@@ -1278,6 +1378,21 @@ function WorkerDashboard() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              aria-label="Chat Perusahaan"
+              className={`topbar-action-icon${currentMenu === 'chat' ? ' topbar-action-icon--active' : ''}`}
+              onClick={() => setCurrentMenu('chat')}
+              title="Chat & Koordinasi Panduan Tugas"
+              type="button"
+            >
+              <Icon name="chat" size={18} />
+              {unreadChatCount > 0 && (
+                <span className="topbar-notif-badge">
+                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+
             <div className="topbar-notif-wrapper" ref={notifRef}>
               <button
                 aria-expanded={showNotifDropdown}
@@ -1494,6 +1609,10 @@ function WorkerDashboard() {
           <PekerjaanSayaView
             activeTask={activeTask}
             onCheckInArrived={handleCheckInArrived}
+            onOpenChat={(task) => {
+              setSelectedChatRoomKey(buildChatRoomKey(task))
+              setCurrentMenu('chat')
+            }}
             onOpenProofModal={() => setShowProofModal(true)}
             setCurrentMenu={navigateToMenu}
             upcomingSchedule={upcomingSchedule}
@@ -1560,6 +1679,32 @@ function WorkerDashboard() {
           <DompetMitraView
             onOpenWithdrawModal={() => setShowWithdrawModal(true)}
             walletData={walletData}
+          />
+        )}
+
+        {currentMenu === 'chat' && (
+          <TaskChatView
+            activeTask={activeTask}
+            currentUser={workerProfile}
+            messages={chatMessages.filter(
+              (m) =>
+                visibleChatRoomKeys.has(m.room_key) ||
+                (workerProfile.id && String(m.worker_id || '') === String(workerProfile.id))
+            )}
+            onNavigateTaskAction={(room) => {
+              if (room.isCurrentActive) {
+                setCurrentMenu('pekerjaan-saya')
+              } else {
+                navigateToMenu('peluang')
+              }
+            }}
+            onSelectRoom={setSelectedChatRoomKey}
+            onShowToast={showToast}
+            selectedRoomKey={selectedChatRoomKey}
+            tasks={availableJobs}
+            typingState={chatTypingState}
+            useSupabase={!isEmptyDemoWorker}
+            viewerRole="mitra"
           />
         )}
 

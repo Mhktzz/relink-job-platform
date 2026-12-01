@@ -298,18 +298,30 @@ function AuthPage({ mode, role }) {
             if (profile.business_name) businessName = profile.business_name;
             if (profile.full_name) fullName = profile.full_name;
           } else {
-            const { error: insertProfileError } = await supabase.from("profiles").upsert({
+            const baseProfile = {
               id: userId,
               user_id: userId,
               full_name: fullName,
               business_name: isWorker ? null : businessName,
               phone: data.user?.user_metadata?.phone || null,
               role: userRole,
-              onboarding_complete: Boolean(data.user?.user_metadata?.onboarding_complete),
               tier: "Tier 1",
               trust_score: 0,
               is_verified: false,
+            };
+            let { error: insertProfileError } = await supabase.from("profiles").upsert({
+              ...baseProfile,
+              onboarding_complete: Boolean(data.user?.user_metadata?.onboarding_complete),
             });
+            if (
+              insertProfileError &&
+              (insertProfileError.code === "42703" ||
+                insertProfileError.code === "PGRST204" ||
+                String(insertProfileError.message || "").includes("onboarding_complete"))
+            ) {
+              const fallbackRes = await supabase.from("profiles").upsert(baseProfile);
+              insertProfileError = fallbackRes.error;
+            }
             if (insertProfileError) {
               console.error("[Relink Auth] Gagal membuat profil pengguna:", insertProfileError);
               setMessage(`Login berhasil, tetapi profil belum dapat dibuat: ${insertProfileError.message}`);

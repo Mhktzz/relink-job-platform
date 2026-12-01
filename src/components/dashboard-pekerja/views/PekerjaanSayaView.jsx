@@ -7,6 +7,7 @@ function PekerjaanSayaView({
   upcomingSchedule = [],
   onCheckInArrived,
   onOpenProofModal,
+  onOpenChat,
   setCurrentMenu,
   walletData = {},
 }) {
@@ -149,6 +150,17 @@ function PekerjaanSayaView({
                   </div>
 
                   <div className="clean-active-task-btn-group">
+                    {onOpenChat && (
+                      <button
+                        className="clean-btn-pill clean-btn-pill--secondary"
+                        onClick={() => onOpenChat(activeTask)}
+                        type="button"
+                      >
+                        <Icon name="chat" size={14} />
+                        <span>Chat Perusahaan</span>
+                      </button>
+                    )}
+
                     {activeTask.clientPhone && (
                       <a
                         className="clean-btn-pill clean-btn-pill--whatsapp"
@@ -156,8 +168,8 @@ function PekerjaanSayaView({
                         rel="noopener noreferrer"
                         target="_blank"
                       >
-                        <Icon name="chat" size={14} />
-                        <span>Chat Klien</span>
+                        <Icon name="whatsapp" size={14} />
+                        <span>WhatsApp</span>
                       </a>
                     )}
 

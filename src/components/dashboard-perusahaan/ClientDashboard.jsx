@@ -39,6 +39,13 @@ import TaskDetailView from './views/TaskDetailView.jsx'
 import EditTaskModal from './modals/EditTaskModal.jsx'
 import DeleteTaskModal from './modals/DeleteTaskModal.jsx'
 import OnboardingScreen from '../common/OnboardingScreen.jsx'
+import TaskChatView from '../common/TaskChatView.jsx'
+import {
+  buildChatRoomKey,
+  fetchChatMessages,
+  readLocalChatMessages,
+  subscribeToRealtimeChat,
+} from '../../lib/chatService.js'
 import { completeOnboarding, getStoredUser, hasPendingOnboarding, isDemoUser } from '../../lib/userSession.js'
 import { fetchUserSettings, saveUserSettings } from '../../lib/userSettingsService.js'
 import './ClientDashboard.css'
@@ -317,6 +324,64 @@ function ClientDashboard() {
   const [readNotifIds, setReadNotifIds] = useState([])
   const notifRef = useRef(null)
   const searchInputRef = useRef(null)
+  const currentMenuRef = useRef(currentMenu)
+  const typingTimerRef = useRef(null)
+
+  const [chatMessages, setChatMessages] = useState(() =>
+    readLocalChatMessages({ includeDemoSeed: demoAccount })
+  )
+  const [selectedChatRoomKey, setSelectedChatRoomKey] = useState('')
+  const [chatTypingState, setChatTypingState] = useState(null)
+
+  useEffect(() => {
+    currentMenuRef.current = currentMenu
+  }, [currentMenu])
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadInitialChat() {
+      const list = await fetchChatMessages({
+        includeDemoSeed: demoAccount,
+        useSupabase: !demoAccount,
+      })
+      if (isMounted) setChatMessages(list)
+    }
+
+    loadInitialChat()
+
+    const unsubscribe = subscribeToRealtimeChat({
+      onMessagesChange: () => {
+        if (!isMounted) return
+        setChatMessages(readLocalChatMessages({ includeDemoSeed: demoAccount }))
+      },
+      onNewIncomingMessage: (msg) => {
+        if (!isMounted || msg.sender_role !== 'mitra') return
+        if (currentMenuRef.current !== 'chat') {
+          setActionSuccessMsg(
+            `Pesan baru dari ${msg.sender_name || 'Mitra'}: "${String(msg.content || '').slice(0, 60)}"`
+          )
+          setTimeout(() => setActionSuccessMsg(''), 5000)
+        }
+      },
+      onTypingChange: (payload) => {
+        if (!isMounted || payload.sender_role === 'klien') return
+        setChatTypingState(payload.is_typing ? payload : null)
+        if (typingTimerRef.current) clearTimeout(typingTimerRef.current)
+        if (payload.is_typing) {
+          typingTimerRef.current = setTimeout(() => {
+            if (isMounted) setChatTypingState(null)
+          }, 3000)
+        }
+      },
+    })
+
+    return () => {
+      isMounted = false
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current)
+      unsubscribe()
+    }
+  }, [demoAccount])
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -441,6 +506,9 @@ function ClientDashboard() {
         console.error('Gagal memuat profil dan pengaturan dari Supabase:', error)
         if (isMounted) {
           setActionSuccessMsg('Pengaturan belum dapat dimuat dari Supabase. Periksa konfigurasi dan tabel database.')
+          setTimeout(() => {
+            if (isMounted) setActionSuccessMsg('')
+          }, 5000)
         }
       } finally {
         if (isMounted) setSettingsLoaded(true)
@@ -1020,6 +1088,17 @@ function ClientDashboard() {
     (n) => !readNotifIds.includes(n.id)
   ).length
 
+  const visibleClientChatRoomKeys = new Set(
+    (tasks || []).filter(Boolean).map((t) => buildChatRoomKey(t))
+  )
+  const unreadChatCount = chatMessages.filter(
+    (m) =>
+      m.sender_role === 'mitra' &&
+      !m.is_read &&
+      (visibleClientChatRoomKeys.has(m.room_key) ||
+        (currentUser?.id && String(m.client_id || '') === String(currentUser.id)))
+  ).length
+
   return (
     <div className="admin-clean-app">
       {showOnboarding && (
@@ -1140,6 +1219,19 @@ function ClientDashboard() {
             </button>
 
             <button
+              className={`sidebar-nav-item${currentMenu === 'chat' ? ' sidebar-nav-item--active' : ''}`}
+              onClick={() => setCurrentMenu('chat')}
+              title="Chat & Koordinasi Panduan Tugas dengan Mitra"
+              type="button"
+            >
+              <Icon name="chat" size={18} />
+              {isSidebarExpanded && <span>Chat Mitra</span>}
+              {isSidebarExpanded && unreadChatCount > 0 && (
+                <span className="nav-counter-pill">{unreadChatCount}</span>
+              )}
+            </button>
+
+            <button
               className={`sidebar-nav-item${currentMenu === 'bantuan' ? ' sidebar-nav-item--active' : ''}`}
               onClick={() => setCurrentMenu('bantuan')}
               title="Pusat Bantuan & Layanan Garansi"
@@ -1199,6 +1291,21 @@ function ClientDashboard() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              aria-label="Chat Mitra"
+              className={`topbar-action-icon${currentMenu === 'chat' ? ' topbar-action-icon--active' : ''}`}
+              onClick={() => setCurrentMenu('chat')}
+              title="Chat & Koordinasi Mitra Realtime"
+              type="button"
+            >
+              <Icon name="chat" size={18} />
+              {unreadChatCount > 0 && (
+                <span className="topbar-notif-badge">
+                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+
             <div className="topbar-notif-wrapper" ref={notifRef}>
               <button
                 aria-expanded={showNotifDropdown}
@@ -1462,6 +1569,10 @@ function ClientDashboard() {
             }}
             onDeleteTask={setTaskToDelete}
             onEditTask={setTaskToEdit}
+            onOpenChat={(task) => {
+              setSelectedChatRoomKey(buildChatRoomKey(task))
+              setCurrentMenu('chat')
+            }}
             onOpenProofModal={(task) => {
               setSelectedProofTask(task)
               setShowProofModal(true)
@@ -1539,6 +1650,35 @@ function ClientDashboard() {
             totalHeldEscrow={totalHeldEscrow}
             totalReleasedAmount={totalReleasedAmount}
             totalReviewEscrow={totalReviewEscrow}
+          />
+        )}
+
+        {currentMenu === 'chat' && (
+          <TaskChatView
+            currentUser={currentUser}
+            messages={chatMessages.filter(
+              (m) =>
+                visibleClientChatRoomKeys.has(m.room_key) ||
+                (currentUser?.id && String(m.client_id || '') === String(currentUser.id))
+            )}
+            onNavigateTaskAction={(room) => {
+              const matchedTask = tasks.find((t) => buildChatRoomKey(t) === room.roomKey)
+              if (matchedTask) {
+                handleOpenTaskDetail(matchedTask, 'chat')
+              } else {
+                setCurrentMenu('kanban')
+              }
+            }}
+            onSelectRoom={setSelectedChatRoomKey}
+            onShowToast={(msg) => {
+              setActionSuccessMsg(msg)
+              setTimeout(() => setActionSuccessMsg(''), 4000)
+            }}
+            selectedRoomKey={selectedChatRoomKey}
+            tasks={tasks}
+            typingState={chatTypingState}
+            useSupabase={!demoAccount}
+            viewerRole="klien"
           />
         )}
 
