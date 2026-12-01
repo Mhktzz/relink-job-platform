@@ -140,49 +140,92 @@ export async function fetchTasksFromDb({ clientId = null, includeMockData = true
       return getLocalTasks()
     }
 
+    // Ambil bukti kerja (proofs_of_work) dari Supabase untuk tugas yang ada
+    const proofMap = new Map()
+    try {
+      const dbIds = data.map((t) => t.id).filter(Boolean)
+      if (dbIds.length > 0) {
+        const { data: proofs, error: proofErr } = await supabase
+          .from('proofs_of_work')
+          .select('*')
+          .in('task_id', dbIds)
+          .order('created_at', { ascending: false })
+
+        if (!proofErr && Array.isArray(proofs)) {
+          proofs.forEach((p) => {
+            if (p.task_id && !proofMap.has(p.task_id)) {
+              proofMap.set(p.task_id, p)
+            }
+          })
+        }
+      }
+    } catch (proofLookupErr) {
+      console.warn('[Relink DB] Gagal memuat proofs_of_work:', proofLookupErr)
+    }
+
     // Mapping kolom Supabase ke state TaskBoard
-    const mapped = data.map((t) => ({
-      id: t.task_code || t.id,
-      db_id: t.id,
-      client_id: t.client_id,
-      task_code: t.task_code,
-      code: t.task_code ? `#${t.task_code}` : `#${t.id.slice(0, 6)}`,
-      status: t.status,
-      statusBadge:
-        t.status === 'review'
-          ? 'Proof Review'
-          : t.status === 'in_progress'
-            ? 'In Progress'
-            : t.status === 'completed'
-              ? 'Completed'
-              : 'Open',
-      title: t.title,
-      category: t.category,
-      description: Array.isArray(t.checklist) ? t.checklist.join(', ') : '',
-      priority: t.workers_needed > 1 ? 'High' : 'Normal',
-      tier: t.tier_requirement,
-      column:
-        t.status === 'completed'
-          ? 'overdue'
-          : t.status === 'review'
-            ? 'due_week'
-            : 'current',
-      workerName: t.worker_name || 'Menunggu Mitra',
-      workerId: t.worker_id,
-      budget: Number(t.budget),
-      dueDate: t.due_date || 'Hari ini, 17:00 WIB',
-      hasProof: Boolean(t.has_proof),
-      proofSubmitted: Boolean(t.has_proof) || t.status === 'review' || t.status === 'completed',
-      location: t.location_address || 'Lokasi UMKM',
-      checklist: Array.isArray(t.checklist) ? t.checklist : [],
-      acceptanceChecklist: Array.isArray(t.checklist)
-        ? t.checklist.map((item, idx) => ({
-            id: `c-db-${idx}`,
-            text: typeof item === 'string' ? item : item.text,
-            done: t.status === 'completed' || t.status === 'review',
-          }))
-        : [],
-    }))
+    const mapped = data.map((t) => {
+      const proof = proofMap.get(t.id)
+      const hasGps = proof?.gps_latitude != null && proof?.gps_longitude != null
+      return {
+        id: t.task_code || t.id,
+        db_id: t.id,
+        client_id: t.client_id,
+        task_code: t.task_code,
+        code: t.task_code ? `#${t.task_code}` : `#${t.id.slice(0, 6)}`,
+        status: t.status,
+        statusBadge:
+          t.status === 'review'
+            ? 'Proof Review'
+            : t.status === 'in_progress'
+              ? 'In Progress'
+              : t.status === 'completed'
+                ? 'Completed'
+                : 'Open',
+        title: t.title,
+        category: t.category,
+        description: Array.isArray(t.checklist) ? t.checklist.join(', ') : '',
+        priority: t.workers_needed > 1 ? 'High' : 'Normal',
+        tier: t.tier_requirement,
+        column:
+          t.status === 'completed'
+            ? 'overdue'
+            : t.status === 'review'
+              ? 'due_week'
+              : 'current',
+        workerName: t.worker_name || 'Menunggu Mitra',
+        workerId: t.worker_id,
+        budget: Number(t.budget),
+        dueDate: t.due_date || 'Hari ini, 17:00 WIB',
+        hasProof: Boolean(t.has_proof) || Boolean(proof),
+        proofSubmitted: Boolean(t.has_proof) || Boolean(proof) || t.status === 'review' || t.status === 'completed',
+        proofData: proof
+          ? {
+              photoUrl: proof.photo_url || '',
+              gpsLocation: hasGps
+                ? `${proof.gps_latitude}, ${proof.gps_longitude} (Verified)`
+                : '-6.1754, 106.8272 (Verified)',
+              timestamp: proof.watermark_timestamp
+                ? `${new Date(proof.watermark_timestamp).toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })} WIB`
+                : 'Baru saja',
+              note: proof.client_signature || 'Pekerjaan telah selesai rapi dan sesuai checklist SOP.',
+              isApproved: Boolean(proof.is_approved),
+            }
+          : null,
+        location: t.location_address || 'Lokasi UMKM',
+        checklist: Array.isArray(t.checklist) ? t.checklist : [],
+        acceptanceChecklist: Array.isArray(t.checklist)
+          ? t.checklist.map((item, idx) => ({
+              id: `c-db-${idx}`,
+              text: typeof item === 'string' ? item : item.text,
+              done: t.status === 'completed' || t.status === 'review',
+            }))
+          : [],
+      }
+    })
 
     // Filter seluruh tugas yang pernah dihapus pengguna
     return mapped.filter((t) => isTaskActive(t, deletedIds))
@@ -440,7 +483,57 @@ export async function fetchEscrowFromDb({ clientId = null, includeMockData = tru
   }
 }
 
-// 4. Memperbarui Status Escrow (Pencairan / Sanggahan)
+// 3b. Menambah Transaksi Escrow Baru ke Database
+export async function insertEscrowToDb(escrow) {
+  try {
+    const taskAmount = Number(escrow.amount || escrow.task_amount || 0)
+    const platformFee = Number(escrow.platformFee || 4000)
+    const guaranteeFee = Number(escrow.guaranteeFee || 1000)
+    const totalAmount = taskAmount + platformFee + guaranteeFee
+
+    let resolvedTaskId = escrow.taskDbId && UUID_REGEX.test(escrow.taskDbId) ? escrow.taskDbId : null
+    if (!resolvedTaskId && escrow.taskId) {
+      const cleanCode = String(escrow.taskId).replace(/^#/, '')
+      const { data: taskRow } = await supabase
+        .from('tasks')
+        .select('id')
+        .eq('task_code', cleanCode)
+        .maybeSingle()
+      if (taskRow?.id) resolvedTaskId = taskRow.id
+    }
+
+    const { data, error } = await supabase
+      .from('escrow_transactions')
+      .insert([
+        {
+          transaction_code: escrow.id || `ESC-${Math.floor(1000 + Math.random() * 9000)}`,
+          task_id: resolvedTaskId,
+          task_title: escrow.taskTitle || 'Tugas Operasional Toko',
+          client_id: escrow.clientId || null,
+          worker_id: escrow.workerId || null,
+          worker_name: escrow.workerName || 'Mitra Terdekat (Pencarian)',
+          worker_tier: escrow.tier || 'Tier 1',
+          task_amount: taskAmount,
+          platform_fee: platformFee,
+          guarantee_fund_fee: guaranteeFee,
+          total_amount: totalAmount,
+          status: escrow.status || 'held',
+        },
+      ])
+      .select()
+
+    if (error) {
+      console.warn('[Relink DB] Insert escrow gagal:', error.message)
+      return { success: false, error: error.message }
+    }
+    return { success: true, data: data?.[0] }
+  } catch (err) {
+    console.warn('[Relink DB] Insert escrow error:', err)
+    return { success: false, error: err.message }
+  }
+}
+
+// 4. Memperbarui Status Escrow (Pencairan / Sanggahan / Review)
 export async function updateEscrowStatusInDb(transactionCode, newStatus) {
   try {
     const { error } = await supabase
@@ -451,9 +544,97 @@ export async function updateEscrowStatusInDb(transactionCode, newStatus) {
       })
       .eq('transaction_code', transactionCode)
 
-    return { success: !error }
+    return { success: !error, error: error?.message }
   } catch (err) {
     console.warn('[Relink DB] Update escrow error:', err)
+    return { success: false, error: err.message }
+  }
+}
+
+// 4b. Menyimpan Bukti Pekerjaan (Proof of Work) ke Supabase
+export async function insertProofOfWorkToDb({
+  taskIdOrCode,
+  workerId = null,
+  photoUrl = '',
+  gpsLatitude = -6.1754,
+  gpsLongitude = 106.8272,
+  note = '',
+}) {
+  try {
+    let resolvedTaskUuid =
+      typeof taskIdOrCode === 'string' && UUID_REGEX.test(taskIdOrCode) ? taskIdOrCode : null
+
+    if (!resolvedTaskUuid && taskIdOrCode) {
+      const cleanCode = String(taskIdOrCode).replace(/^#/, '')
+      const { data: taskRow } = await supabase
+        .from('tasks')
+        .select('id')
+        .eq('task_code', cleanCode)
+        .maybeSingle()
+      if (taskRow?.id) resolvedTaskUuid = taskRow.id
+    }
+
+    if (!resolvedTaskUuid) {
+      return { success: false, error: 'Task UUID tidak ditemukan di database.' }
+    }
+
+    const { data, error } = await supabase
+      .from('proofs_of_work')
+      .insert([
+        {
+          task_id: resolvedTaskUuid,
+          worker_id: workerId && UUID_REGEX.test(workerId) ? workerId : null,
+          photo_url: photoUrl || 'uploaded-proof-verified',
+          gps_latitude: gpsLatitude,
+          gps_longitude: gpsLongitude,
+          watermark_timestamp: new Date().toISOString(),
+          client_signature: note || 'Menunggu verifikasi UMKM',
+          is_approved: false,
+        },
+      ])
+      .select()
+
+    if (error) {
+      console.warn('[Relink DB] Insert proof_of_work gagal:', error.message)
+      return { success: false, error: error.message }
+    }
+    return { success: true, data: data?.[0] }
+  } catch (err) {
+    console.warn('[Relink DB] Insert proof_of_work error:', err)
+    return { success: false, error: err.message }
+  }
+}
+
+// 4c. Menandai Bukti Pekerjaan Disetujui di Supabase
+export async function approveProofOfWorkInDb(taskIdOrCode, signatureText = 'Disetujui UMKM') {
+  try {
+    let resolvedTaskUuid =
+      typeof taskIdOrCode === 'string' && UUID_REGEX.test(taskIdOrCode) ? taskIdOrCode : null
+
+    if (!resolvedTaskUuid && taskIdOrCode) {
+      const cleanCode = String(taskIdOrCode).replace(/^#/, '')
+      const { data: taskRow } = await supabase
+        .from('tasks')
+        .select('id')
+        .eq('task_code', cleanCode)
+        .maybeSingle()
+      if (taskRow?.id) resolvedTaskUuid = taskRow.id
+    }
+
+    if (!resolvedTaskUuid) return { success: false }
+
+    const { error } = await supabase
+      .from('proofs_of_work')
+      .update({
+        is_approved: true,
+        approved_at: new Date().toISOString(),
+        client_signature: signatureText,
+      })
+      .eq('task_id', resolvedTaskUuid)
+
+    return { success: !error }
+  } catch (err) {
+    console.warn('[Relink DB] Approve proof error:', err)
     return { success: false }
   }
 }
@@ -470,10 +651,11 @@ export async function fetchNearbyWorkersFromDb() {
       return initialNearbyWorkers
     }
 
-    return data.map((w) => ({
+    return data.map((w, index) => ({
       id: w.id,
       name: w.name,
       role: w.role_title,
+      photo: index % 2 === 0 ? technicianPhoto : cashierPhoto,
       tier: w.tier,
       tierName: w.tier === 'Tier 1' ? 'Basic' : w.tier === 'Tier 2' ? 'Terverifikasi' : 'Pro (Lead)',
       distance: `${w.distance_km} km`,

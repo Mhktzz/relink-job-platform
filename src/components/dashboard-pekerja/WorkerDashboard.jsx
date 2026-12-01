@@ -6,6 +6,7 @@ import { appPath } from '../../lib/routes.js'
 import {
   fetchTasksFromDb,
   updateTaskInDb,
+  insertProofOfWorkToDb,
   isTaskActive,
   getDeletedTaskIds,
 } from '../../lib/databaseService.js'
@@ -325,18 +326,38 @@ function WorkerDashboard() {
           return
         }
 
-        const { data, error } = await supabase
-          .from('worker_verifications')
-          .select('user_id, full_name')
-          .eq('user_id', user.id)
-          .maybeSingle()
+        const [{ data: verificationRow, error }, { data: profileRow }] = await Promise.all([
+          supabase
+            .from('worker_verifications')
+            .select('user_id, full_name')
+            .eq('user_id', user.id)
+            .maybeSingle(),
+          supabase
+            .from('profiles')
+            .select('full_name, tier, trust_score, is_verified')
+            .eq('id', user.id)
+            .maybeSingle(),
+        ])
 
         if (error) throw error
         if (isMounted) {
-          setVerificationComplete(Boolean(data))
-          if (data?.full_name) {
-            setWorkerProfile((prev) => ({ ...prev, name: data.full_name }))
-          }
+          const isKtpDone = Boolean(verificationRow)
+          const meta = user.user_metadata || {}
+          const isAssessmentDone = Boolean(meta.assessment_passed || profileRow?.trust_score >= 100)
+          const isRising = Boolean(meta.is_rising_star || profileRow?.trust_score >= 100)
+          setVerificationComplete(isKtpDone)
+          setWorkerProfile((prev) => ({
+            ...prev,
+            name: verificationRow?.full_name || profileRow?.full_name || prev.name,
+            tier: profileRow?.tier || prev.tier,
+            trustScore: profileRow?.trust_score ?? prev.trustScore,
+            isRisingStar: isRising || prev.isRisingStar,
+            verifiedStatus: {
+              ...prev.verifiedStatus,
+              ktp: isKtpDone,
+              assessment: isAssessmentDone || prev.verifiedStatus?.assessment,
+            },
+          }))
         }
       } catch (error) {
         console.error('Gagal memuat status verifikasi mitra:', error)
@@ -887,6 +908,13 @@ function WorkerDashboard() {
         showToast(`Bukti belum berhasil dikirim ke server: ${result.error || 'periksa koneksi Supabase.'}`)
         return
       }
+
+      await insertProofOfWorkToDb({
+        taskIdOrCode: taskIdentifier,
+        workerId: workerProfile.id,
+        photoUrl: updatedProof.photoUrl,
+        note: updatedProof.note,
+      })
     }
 
     const nextActiveTask = {
@@ -948,7 +976,7 @@ function WorkerDashboard() {
       type: 'proof_submitted',
       title: 'Bukti Pekerjaan Terkirim',
       message: `Bukti kerja tugas #${cleanCode} telah dikirim dan sedang menunggu persetujuan (ACC) perusahaan.`,
-      targetMenu: 'pekerjaan',
+      targetMenu: 'pekerjaan-saya',
     })
     showToast(`Bukti kerja tugas #${cleanCode} berhasil dikirim! Tugas telah diajukan ke review klien.`)
   }
@@ -994,7 +1022,7 @@ function WorkerDashboard() {
   }
 
   // Handler: Kuis Skenario / Micro-Assessment Selesai
-  function handleCompleteQuiz() {
+  async function handleCompleteQuiz() {
     setWorkerProfile((prev) => ({
       ...prev,
       isRisingStar: true,
@@ -1004,6 +1032,27 @@ function WorkerDashboard() {
         assessment: true,
       },
     }))
+
+    if (!isEmptyDemoWorker) {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const authUser = sessionData?.session?.user
+        if (authUser) {
+          await Promise.all([
+            supabase
+              .from('profiles')
+              .update({ trust_score: 100 })
+              .eq('id', authUser.id),
+            supabase.auth.updateUser({
+              data: { assessment_passed: true, is_rising_star: true },
+            }),
+          ])
+        }
+      } catch (err) {
+        console.warn('Gagal menyimpan hasil kuis ke Supabase:', err)
+      }
+    }
+
     showToast('Lolos Micro-Assessment 100%! Lencana Rising Star aktif di radar UMKM sekitar.')
   }
 
@@ -1474,6 +1523,7 @@ function WorkerDashboard() {
         {currentMenu === 'jenjang' && (
           <TierReputasiView
             onOpenQuizModal={() => setShowQuizModal(true)}
+            verificationComplete={verificationComplete}
             workerProfile={workerProfile}
           />
         )}

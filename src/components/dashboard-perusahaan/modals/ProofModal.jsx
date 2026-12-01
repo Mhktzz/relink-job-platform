@@ -6,6 +6,8 @@ function ProofModal({
   signatureApproved,
   setSignatureApproved,
   handleApproveProof,
+  onOpenDispute,
+  currentUser,
 }) {
   if (!selectedProofTask) return null
 
@@ -62,7 +64,9 @@ function ProofModal({
             <div className="signature-box">
               <h4>Tanda Tangan Digital Persetujuan</h4>
               <div className="mock-signature-pad">
-                <span>Tertanda secara digital oleh Bu Rina (Toko Kue Rina)</span>
+                <span>
+                  Tertanda secara digital oleh {currentUser?.full_name || 'Pemilik Usaha'} ({currentUser?.business_name || 'UMKM Terdaftar'})
+                </span>
                 <small>IP: 180.252.xxx.xxx · Enkripsi SHA-256</small>
               </div>
               <label className="checkbox-signature-label">
@@ -84,8 +88,11 @@ function ProofModal({
           <button
             className="button button--outline-dark button--sm"
             onClick={() => {
-              alert('Sengketa diajukan. Tim mediasi Relink akan meninjau dalam waktu maksimal 48 jam.')
-              setShowProofModal(false)
+              if (onOpenDispute) {
+                onOpenDispute(selectedProofTask)
+              } else {
+                setShowProofModal(false)
+              }
             }}
             type="button"
           >

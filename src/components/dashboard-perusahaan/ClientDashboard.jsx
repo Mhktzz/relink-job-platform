@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import relinkIcon from '../../assets/main-relink-1.svg'
 import Icon from '../common/Icon.jsx'
 import technicianPhoto from '../../assets/technician.jpg'
@@ -11,9 +11,12 @@ import {
   fetchTasksFromDb,
   insertTaskToDb,
   fetchEscrowFromDb,
+  insertEscrowToDb,
   updateEscrowStatusInDb,
   updateTaskInDb,
   deleteTaskFromDb,
+  approveProofOfWorkInDb,
+  fetchNearbyWorkersFromDb,
   getDeletedTaskIds,
   markTaskAsDeleted,
   unmarkDeletedTask,
@@ -309,6 +312,65 @@ function ClientDashboard() {
   const [accountSettings, setAccountSettings] = useState(null)
   const [settingsLoaded, setSettingsLoaded] = useState(demoAccount)
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [nearbyWorkers, setNearbyWorkers] = useState(initialNearbyWorkers)
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false)
+  const [readNotifIds, setReadNotifIds] = useState([])
+  const notifRef = useRef(null)
+
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setShowNotifDropdown(false)
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setShowNotifDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleKeyDown)
+    // Notifikasi Dinamis untuk Topbar UMKM
+  const clientNotifications = [
+    ...dueWeekTasks.map((task) => ({
+      id: `notif-review-${task.id}`,
+      type: 'proof_submitted',
+      title: 'Bukti Kerja Menunggu Review',
+      message: `${task.workerName || 'Mitra'} telah mengirim bukti untuk tugas "${task.title}".`,
+      createdAt: task.dueDate || 'Baru saja',
+      action: () => {
+        setSelectedProofTask(task)
+        setShowProofModal(true)
+      },
+    })),
+    ...escrowTransactions
+      .filter((tx) => tx.status === 'disputed')
+      .map((tx) => ({
+        id: `notif-dispute-${tx.id}`,
+        type: 'payout',
+        title: 'Sengketa Dalam Mediasi',
+        message: `Transaksi ${tx.id} (${tx.taskTitle}) sedang ditinjau tim mediasi Relink.`,
+        createdAt: tx.createdAt || 'Hari ini',
+        action: () => setCurrentMenu('escrow'),
+      })),
+    ...currentTasks.slice(0, 3).map((task) => ({
+      id: `notif-active-${task.id}`,
+      type: 'info',
+      title: 'Tugas Sedang Berjalan',
+      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
+      createdAt: task.dueDate || 'Hari ini',
+      action: () => handleOpenTaskDetail(task, 'beranda'),
+    })),
+  ]
+  const unreadClientNotifCount = clientNotifications.filter(
+    (n) => !readNotifIds.includes(n.id)
+  ).length
+
+  return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
 
   // Handler Keluar Akun (Logout)
   async function handleLogout() {
@@ -419,7 +481,7 @@ function ClientDashboard() {
 
     async function loadDataFromSupabase() {
       try {
-        const [dbTasks, dbEscrow] = await Promise.all([
+        const [dbTasks, dbEscrow, dbWorkers] = await Promise.all([
           fetchTasksFromDb({
             clientId: demoAccount ? null : currentUser?.id,
             includeMockData: demoAccount,
@@ -428,8 +490,12 @@ function ClientDashboard() {
             clientId: demoAccount ? null : currentUser?.id,
             includeMockData: demoAccount,
           }),
+          fetchNearbyWorkersFromDb(),
         ])
         if (isMounted) {
+          if (Array.isArray(dbWorkers) && dbWorkers.length > 0) {
+            setNearbyWorkers(dbWorkers)
+          }
           if (Array.isArray(dbTasks)) {
             const deletedIds = getDeletedTaskIds()
             const activeDbTasks = dbTasks.filter((t) => isTaskActive(t, deletedIds))
@@ -504,12 +570,68 @@ function ClientDashboard() {
             if (isMounted && freshEscrow?.length > 0) setEscrowTransactions(freshEscrow)
           }
         )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'proofs_of_work' },
+          async () => {
+            const freshTasks = await fetchTasksFromDb({
+              clientId: demoAccount ? null : currentUser?.id,
+              includeMockData: demoAccount,
+            })
+            if (isMounted && Array.isArray(freshTasks)) {
+              const deletedIds = getDeletedTaskIds()
+              const active = freshTasks.filter(
+                (t) =>
+                  isTaskActive(t, deletedIds) &&
+                  (demoAccount || String(t.client_id) === String(currentUser?.id))
+              )
+              setTasks(active)
+              localStorage.setItem('relink_tasks', JSON.stringify(active))
+            }
+          }
+        )
         .subscribe()
     } catch (e) {
       console.warn('[Relink] Realtime subscription init error:', e)
     }
 
-    return () => {
+    // Notifikasi Dinamis untuk Topbar UMKM
+  const clientNotifications = [
+    ...dueWeekTasks.map((task) => ({
+      id: `notif-review-${task.id}`,
+      type: 'proof_submitted',
+      title: 'Bukti Kerja Menunggu Review',
+      message: `${task.workerName || 'Mitra'} telah mengirim bukti untuk tugas "${task.title}".`,
+      createdAt: task.dueDate || 'Baru saja',
+      action: () => {
+        setSelectedProofTask(task)
+        setShowProofModal(true)
+      },
+    })),
+    ...escrowTransactions
+      .filter((tx) => tx.status === 'disputed')
+      .map((tx) => ({
+        id: `notif-dispute-${tx.id}`,
+        type: 'payout',
+        title: 'Sengketa Dalam Mediasi',
+        message: `Transaksi ${tx.id} (${tx.taskTitle}) sedang ditinjau tim mediasi Relink.`,
+        createdAt: tx.createdAt || 'Hari ini',
+        action: () => setCurrentMenu('escrow'),
+      })),
+    ...currentTasks.slice(0, 3).map((task) => ({
+      id: `notif-active-${task.id}`,
+      type: 'info',
+      title: 'Tugas Sedang Berjalan',
+      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
+      createdAt: task.dueDate || 'Hari ini',
+      action: () => handleOpenTaskDetail(task, 'beranda'),
+    })),
+  ]
+  const unreadClientNotifCount = clientNotifications.filter(
+    (n) => !readNotifIds.includes(n.id)
+  ).length
+
+  return () => {
       isMounted = false
       if (realtimeChannel) supabase.removeChannel(realtimeChannel)
     }
@@ -608,6 +730,11 @@ function ClientDashboard() {
           { status: 'completed' }
         )
         if (!taskResult.success) throw new Error(taskResult.error || 'Status pekerjaan gagal diperbarui.')
+
+        await approveProofOfWorkInDb(
+          taskToApprove.db_id || taskToApprove.id || taskToApprove.task_code,
+          `Tertanda secara digital oleh ${currentUser?.full_name || 'Pemilik Usaha'} (${currentUser?.business_name || 'UMKM'})`
+        )
       }
 
       markTaskCompletedLocally(taskToApprove)
@@ -698,11 +825,14 @@ function ClientDashboard() {
   }
 
   // Handler: Ajukan Sengketa / Klaim Garansi 100% Relink
-  function handleReportDispute(e) {
+  async function handleReportDispute(e) {
     e.preventDefault()
     if (!disputeReason.trim()) {
       alert('Silakan tuliskan kriteria yang belum sesuai atau kendala yang dihadapi.')
       return
+    }
+    if (!demoAccount && selectedEscrow?.id) {
+      await updateEscrowStatusInDb(selectedEscrow.id, 'disputed')
     }
     setEscrowTransactions((prev) =>
       prev.map((item) =>
@@ -779,7 +909,7 @@ function ClientDashboard() {
   })
 
   // Handler: Buat Tugas Baru
-  function handleCreateTask(e) {
+  async function handleCreateTask(e) {
     e.preventDefault()
     if (!newTaskTitle.trim()) {
       alert('Judul tugas tidak boleh kosong.')
@@ -787,6 +917,8 @@ function ClientDashboard() {
     }
 
     const generatedCode = `TSK-${Math.floor(100 + Math.random() * 900)}`
+    const generatedEscrowCode = `ESC-${Math.floor(1000 + Math.random() * 9000)}`
+    const tierLabel = selectedTierLevel === 'tier_3' ? 'Tier 3' : selectedTierLevel === 'tier_2' ? 'Tier 2' : 'Tier 1'
     unmarkDeletedTask(generatedCode)
 
     const createdTask = {
@@ -799,7 +931,7 @@ function ClientDashboard() {
       category: newTaskCategory === 'teknis' ? 'Teknis & Perangkat' : 'Operasional Toko',
       description: 'Tugas baru diposting ke radar mitra sekitar dalam radius 1–5 km.',
       priority: 'Urgent',
-      tier: selectedTierLevel === 'tier_3' ? 'Tier 3' : selectedTierLevel === 'tier_2' ? 'Tier 2' : 'Tier 1',
+      tier: tierLabel,
       column: 'current',
       workerName: 'Mitra Terdekat',
       workerPhoto: technicianPhoto,
@@ -813,14 +945,17 @@ function ClientDashboard() {
       proofData: null,
     }
 
-    setTasks([createdTask, ...tasks])
+    setTasks((prev) => [createdTask, ...prev])
     // Tambahkan pencatatan dana ke rekening escrow secara dinamis
     const newEscrow = {
-      id: generatedCode,
+      id: generatedEscrowCode,
       taskId: generatedCode,
       taskTitle: newTaskTitle,
       workerName: 'Mitra Terdekat (Pencarian)',
+      tier: tierLabel,
       amount: estimatedBudget,
+      platformFee: 4000,
+      guaranteeFee: 1000,
       date: 'Hari ini',
       status: 'held',
       statusLabel: 'Tertahan di Escrow Relink',
@@ -830,17 +965,33 @@ function ClientDashboard() {
       checklistSummary: `${newTaskChecklist.length} butir acceptance criteria aktif`,
     }
     setEscrowTransactions((prev) => [newEscrow, ...prev])
-    insertTaskToDb({
+
+    const dbTaskResult = await insertTaskToDb({
       taskCode: generatedCode,
       title: newTaskTitle,
       category: newTaskCategory,
-      tier: selectedTierLevel === 'tier_3' ? 'Tier 3' : selectedTierLevel === 'tier_2' ? 'Tier 2' : 'Tier 1',
+      tier: tierLabel,
       budget: estimatedBudget,
       workersNeeded: newTaskWorkersNeeded,
       isTandem: newTaskIsTandem,
       checklist: newTaskChecklist,
       clientId: currentUser?.id,
     })
+
+    if (dbTaskResult?.success && dbTaskResult.data?.id) {
+      const insertedDbId = dbTaskResult.data.id
+      setTasks((prev) =>
+        prev.map((t) => (t.id === generatedCode ? { ...t, db_id: insertedDbId } : t))
+      )
+      if (!demoAccount) {
+        await insertEscrowToDb({
+          ...newEscrow,
+          taskDbId: insertedDbId,
+          clientId: currentUser?.id,
+        })
+      }
+    }
+
     setNewTaskTitle('')
     setNewTaskWorkersNeeded(1)
     setNewTaskIsTandem(false)
@@ -859,6 +1010,42 @@ function ClientDashboard() {
   function removeChecklistItem(idx) {
     setNewTaskChecklist(newTaskChecklist.filter((_, i) => i !== idx))
   }
+
+  // Notifikasi Dinamis untuk Topbar UMKM
+  const clientNotifications = [
+    ...dueWeekTasks.map((task) => ({
+      id: `notif-review-${task.id}`,
+      type: 'proof_submitted',
+      title: 'Bukti Kerja Menunggu Review',
+      message: `${task.workerName || 'Mitra'} telah mengirim bukti untuk tugas "${task.title}".`,
+      createdAt: task.dueDate || 'Baru saja',
+      action: () => {
+        setSelectedProofTask(task)
+        setShowProofModal(true)
+      },
+    })),
+    ...escrowTransactions
+      .filter((tx) => tx.status === 'disputed')
+      .map((tx) => ({
+        id: `notif-dispute-${tx.id}`,
+        type: 'payout',
+        title: 'Sengketa Dalam Mediasi',
+        message: `Transaksi ${tx.id} (${tx.taskTitle}) sedang ditinjau tim mediasi Relink.`,
+        createdAt: tx.createdAt || 'Hari ini',
+        action: () => setCurrentMenu('escrow'),
+      })),
+    ...currentTasks.slice(0, 3).map((task) => ({
+      id: `notif-active-${task.id}`,
+      type: 'info',
+      title: 'Tugas Sedang Berjalan',
+      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
+      createdAt: task.dueDate || 'Hari ini',
+      action: () => handleOpenTaskDetail(task, 'beranda'),
+    })),
+  ]
+  const unreadClientNotifCount = clientNotifications.filter(
+    (n) => !readNotifIds.includes(n.id)
+  ).length
 
   return (
     <div className="admin-clean-app">
@@ -1038,10 +1225,116 @@ function ClientDashboard() {
           </div>
 
           <div className="topbar-actions">
-            <button aria-label="Notifikasi" className="topbar-action-icon" type="button">
-              <Icon name="bell" size={18} />
-              <span className="topbar-notif-dot" />
-            </button>
+            <div className="topbar-notif-wrapper" ref={notifRef}>
+              <button
+                aria-expanded={showNotifDropdown}
+                aria-label="Notifikasi"
+                className={`topbar-action-icon${showNotifDropdown ? ' topbar-action-icon--active' : ''}`}
+                onClick={() => {
+                  setShowUserMenu(false)
+                  setShowNotifDropdown((prev) => !prev)
+                }}
+                title="Notifikasi"
+                type="button"
+              >
+                <Icon name="bell" size={18} />
+                {unreadClientNotifCount > 0 && (
+                  <span className="topbar-notif-badge">
+                    {unreadClientNotifCount > 9 ? '9+' : unreadClientNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifDropdown && (
+                <div className="topbar-notif-dropdown" role="region" aria-label="Daftar Notifikasi UMKM">
+                  <div className="notif-dropdown-header">
+                    <div className="notif-dropdown-title-wrap">
+                      <strong>Notifikasi</strong>
+                      {unreadClientNotifCount > 0 && (
+                        <span className="notif-unread-pill">{unreadClientNotifCount} baru</span>
+                      )}
+                    </div>
+                    {unreadClientNotifCount > 0 && (
+                      <button
+                        className="notif-mark-all-btn"
+                        onClick={() => setReadNotifIds(clientNotifications.map((n) => n.id))}
+                        type="button"
+                      >
+                        Tandai dibaca
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="notif-dropdown-list">
+                    {clientNotifications.length === 0 ? (
+                      <div className="notif-empty-state">
+                        <div className="notif-empty-icon">
+                          <Icon name="bell" size={20} />
+                        </div>
+                        <strong>Belum ada notifikasi</strong>
+                        <p>
+                          Update tugas baru, bukti kerja yang perlu di-ACC, dan status escrow akan tampil di sini.
+                        </p>
+                      </div>
+                    ) : (
+                      clientNotifications.map((notif) => {
+                        const isUnread = !readNotifIds.includes(notif.id)
+                        return (
+                          <button
+                            key={notif.id}
+                            className={`notif-item ${isUnread ? 'notif-item--unread' : ''}`}
+                            onClick={() => {
+                              setReadNotifIds((prev) =>
+                                prev.includes(notif.id) ? prev : [...prev, notif.id]
+                              )
+                              setShowNotifDropdown(false)
+                              notif.action?.()
+                            }}
+                            type="button"
+                          >
+                            <div className={`notif-item-icon notif-item-icon--${notif.type}`}>
+                              <Icon
+                                name={
+                                  notif.type === 'proof_submitted'
+                                    ? 'check-circle'
+                                    : notif.type === 'payout'
+                                      ? 'shield'
+                                      : 'briefcase'
+                                }
+                                size={16}
+                              />
+                            </div>
+                            <div className="notif-item-content">
+                              <div className="notif-item-top">
+                                <strong>{notif.title}</strong>
+                                {isUnread && <span className="notif-item-unread-dot" />}
+                              </div>
+                              <p>{notif.message}</p>
+                              <div className="notif-item-meta">
+                                <small>{notif.createdAt}</small>
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+
+                  <div className="notif-dropdown-footer">
+                    <button
+                      className="notif-footer-link"
+                      onClick={() => {
+                        setShowNotifDropdown(false)
+                        setCurrentMenu('kanban')
+                      }}
+                      type="button"
+                    >
+                      Lihat Semua Tugas di Kanban &rarr;
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               aria-label="Pusat Bantuan"
@@ -1198,7 +1491,7 @@ function ClientDashboard() {
           <RadarMitraView
             setCurrentMenu={setCurrentMenu}
             setNewTaskTitle={setNewTaskTitle}
-            workers={initialNearbyWorkers}
+            workers={nearbyWorkers}
           />
         )}
 
@@ -1350,7 +1643,28 @@ function ClientDashboard() {
       {/* ======================================================== */}
       {showProofModal && selectedProofTask && (
         <ProofModal
+          currentUser={currentUser}
           handleApproveProof={handleApproveProof}
+          onOpenDispute={(task) => {
+            const matchedEscrow = escrowTransactions.find(
+              (item) =>
+                item.taskId === task.id ||
+                item.taskId === task.db_id ||
+                item.taskId === task.task_code ||
+                item.taskTitle === task.title
+            )
+            setSelectedEscrow(
+              matchedEscrow || {
+                id: task.task_code || task.id,
+                taskId: task.id,
+                taskTitle: task.title,
+                workerName: task.workerName || 'Mitra Relink',
+                amount: task.budget || 0,
+              }
+            )
+            setShowProofModal(false)
+            setShowDisputeModal(true)
+          }}
           selectedProofTask={selectedProofTask}
           setShowProofModal={setShowProofModal}
           setSignatureApproved={setSignatureApproved}

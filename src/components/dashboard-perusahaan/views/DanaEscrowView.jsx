@@ -21,6 +21,34 @@ function DanaEscrowView({
   handleReleaseEscrow,
   isReleasingEscrow = false,
 }) {
+  function handleDownloadRecap() {
+    const rows = (filteredEscrowTransactions?.length ? filteredEscrowTransactions : escrowTransactions) || []
+    const headers = ['ID Transaksi', 'ID Tugas', 'Judul Tugas', 'Mitra', 'Nominal', 'Status', 'Referensi Gateway']
+    const csvRows = [
+      headers.join(','),
+      ...rows.map((tx) =>
+        [
+          `"${tx.id || ''}"`,
+          `"${tx.taskId || ''}"`,
+          `"${String(tx.taskTitle || '').replace(/"/g, '""')}"`,
+          `"${String(tx.workerName || tx.mitraName || '').replace(/"/g, '""')}"`,
+          Number(tx.amount || 0),
+          `"${tx.statusLabel || tx.status || ''}"`,
+          `"${tx.paymentGatewayRef || ''}"`,
+        ].join(',')
+      ),
+    ]
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `rekap-mutasi-escrow-relink-${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <main className="dashboard-content-flow escrow-dashboard-flow">
       {/* 1. Header Section */}
@@ -34,7 +62,7 @@ function DanaEscrowView({
         <div className="escrow-header-actions">
           <button
             className="btn-download-recap"
-            onClick={() => alert('Mengunduh Laporan Rekap Mutasi Escrow format CSV/PDF...')}
+            onClick={handleDownloadRecap}
             type="button"
           >
             <Icon name="download" size={15} />

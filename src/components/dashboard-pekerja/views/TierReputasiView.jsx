@@ -1,11 +1,15 @@
 import Icon from '../../common/Icon.jsx'
 
-function TierReputasiView({ workerProfile = {}, onOpenQuizModal }) {
-  const currentCompleted = workerProfile.completedTasksCount || 2
+function TierReputasiView({ workerProfile = {}, verificationComplete = false, onOpenQuizModal }) {
+  const currentCompleted = workerProfile.completedTasksCount ?? 0
   const targetCompleted = workerProfile.targetTasksForNextTier || 5
   const remainingTasks = Math.max(0, targetCompleted - currentCompleted)
   const progressPercent = Math.min(100, Math.round((currentCompleted / targetCompleted) * 100))
   const ratingValue = workerProfile.rating ? Number(workerProfile.rating).toFixed(1) : '5.0'
+  const isKtpVerified = Boolean(verificationComplete || workerProfile.verifiedStatus?.ktp)
+  const isAssessmentDone = Boolean(workerProfile.verifiedStatus?.assessment || workerProfile.isRisingStar)
+  const isPortfolioDone = Boolean(workerProfile.verifiedStatus?.portfolioVideo || currentCompleted > 0)
+  const vouchingCount = workerProfile.verifiedStatus?.vouchingCount || 0
 
   return (
     <main className="clean-dash-wrapper">
@@ -193,7 +197,9 @@ function TierReputasiView({ workerProfile = {}, onOpenQuizModal }) {
             </div>
             <div className="clean-verif-info">
               <strong>KTP &amp; Face Match</strong>
-              <small className="text-mint">Terverifikasi 100%</small>
+              <small className={isKtpVerified ? 'text-mint' : 'text-muted'}>
+                {isKtpVerified ? 'Terverifikasi 100%' : 'Belum dilengkapi'}
+              </small>
             </div>
           </div>
 
@@ -203,7 +209,9 @@ function TierReputasiView({ workerProfile = {}, onOpenQuizModal }) {
             </div>
             <div className="clean-verif-info">
               <strong>In-App Micro-Assessment</strong>
-              <small className="text-mint">Lolos Skor 100% (Rising Star)</small>
+              <small className={isAssessmentDone ? 'text-mint' : 'text-muted'}>
+                {isAssessmentDone ? 'Lolos Skor 100% (Rising Star)' : 'Belum mengikuti kuis'}
+              </small>
             </div>
           </div>
 
@@ -213,7 +221,9 @@ function TierReputasiView({ workerProfile = {}, onOpenQuizModal }) {
             </div>
             <div className="clean-verif-info">
               <strong>Portofolio Visual Lapangan</strong>
-              <small className="text-mint">Foto &amp; GPS Watermark Valid</small>
+              <small className={isPortfolioDone ? 'text-mint' : 'text-muted'}>
+                {isPortfolioDone ? 'Foto & GPS Watermark Valid' : 'Menunggu bukti tugas pertama'}
+              </small>
             </div>
           </div>
 
@@ -223,7 +233,9 @@ function TierReputasiView({ workerProfile = {}, onOpenQuizModal }) {
             </div>
             <div className="clean-verif-info">
               <strong>Community Vouching</strong>
-              <small className="text-mint">2 Ulasan Pelanggan Tervalidasi</small>
+              <small className={vouchingCount > 0 ? 'text-mint' : 'text-muted'}>
+                {vouchingCount > 0 ? `${vouchingCount} Ulasan Pelanggan Tervalidasi` : 'Belum ada vouching'}
+              </small>
             </div>
           </div>
         </div>
