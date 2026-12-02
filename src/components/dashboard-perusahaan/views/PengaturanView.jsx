@@ -672,26 +672,16 @@ function PengaturanView({
         <section className="pengaturan-card-section">
           <div className="pengaturan-card-header">
             <div>
-              <h2>Keamanan Akun &amp; Sesi Login</h2>
-              <p>Perbarui kata sandi akun dan tinjau proteksi keamanan sesi otomatis.</p>
-            </div>
-          </div>
-
-          <div className="pengaturan-toggle-row">
-            <div className="pengaturan-toggle-label">
-              <strong>Proteksi Idle Auto-Logout (1 Jam)</strong>
-              <span>Sesi dashboard akan otomatis logout jika ditinggalkan lebih dari 1 jam demi melindungi dana escrow dan data usaha.</span>
-            </div>
-            <div className="pengaturan-verified-badge">
-              <Icon name="shield" size={13} />
-              <span>Proteksi Aktif</span>
+              <h2>Keamanan Akun &amp; Kata Sandi</h2>
+              <p>Perbarui kata sandi akun Anda secara berkala untuk menjaga keamanan.</p>
             </div>
           </div>
 
           <form className="pengaturan-form-grid" onSubmit={handleSavePassword}>
             <div className="pengaturan-form-group">
               <label htmlFor="input-new-pass">Kata Sandi Baru</label>
-              <div className="auth-password-input-wrap">
+              <div className="pengaturan-input-wrapper pengaturan-input-wrapper--has-toggle">
+                <Icon name="lock" size={16} className="pengaturan-input-icon" />
                 <input
                   id="input-new-pass"
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -713,7 +703,8 @@ function PengaturanView({
 
             <div className="pengaturan-form-group">
               <label htmlFor="input-confirm-pass">Konfirmasi Kata Sandi Baru</label>
-              <div className="auth-password-input-wrap">
+              <div className="pengaturan-input-wrapper">
+                <Icon name="lock" size={16} className="pengaturan-input-icon" />
                 <input
                   id="input-confirm-pass"
                   onChange={(e) => setConfirmPassword(e.target.value)}

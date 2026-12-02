@@ -255,6 +255,30 @@
   box-sizing: border-box;
 }
 
+.pengaturan-input-wrapper--has-toggle input {
+  padding-right: 44px;
+}
+
+.pengaturan-input-wrapper .btn-toggle-password {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.pengaturan-input-wrapper .btn-toggle-password:hover {
+  color: var(--navy);
+}
+
 .pengaturan-input-wrapper input:focus,
 .pengaturan-input-wrapper select:focus,
 .pengaturan-form-group textarea:focus {
@@ -340,6 +364,28 @@
   color: #64748b;
   margin: 0;
   line-height: 1.45;
+}
+
+.legalitas-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.legalitas-badge--verified {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.legalitas-badge--verified svg {
+  color: #059669;
 }
 
 /* 7. Toggle Switch Row */

@@ -199,6 +199,14 @@ export async function fetchTasksFromDb({ clientId = null, includeMockData = true
         workersNeeded: Number(t.workers_needed || 1),
         isTandem: Boolean(t.is_tandem) || Number(t.workers_needed || 1) >= 2,
         dueDate: t.due_date || 'Hari ini, 17:00 WIB',
+        createdAt: t.created_at
+          ? new Date(t.created_at).toLocaleDateString('id-ID', {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : 'Hari ini',
         hasProof: Boolean(t.has_proof) || Boolean(proof),
         proofSubmitted: Boolean(t.has_proof) || Boolean(proof) || t.status === 'review' || t.status === 'completed',
         proofData: proof

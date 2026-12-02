@@ -120,10 +120,13 @@ function PostingTugasView({
                 <div
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
+                    flexDirection: 'column',
                     gap: '8px',
                     marginTop: '8px',
-                    flexWrap: 'wrap',
+                    padding: '12px',
+                    borderRadius: '14px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                   }}
                 >
                   <input
@@ -138,29 +141,33 @@ function PostingTugasView({
                         setCustomCategoryInput('')
                       }
                     }}
-                    placeholder="Contoh: Desain Kemasan, Kurir"
-                    style={{ flex: '1 1 180px' }}
+                    placeholder="Contoh: Desain Kemasan, Kurir, Kebersihan"
+                    style={{ width: '100%', minHeight: '40px' }}
                     type="text"
                     value={customCategoryInput}
                   />
-                  <button
-                    className="button button--pink button--sm"
-                    disabled={!customCategoryInput.trim()}
-                    onClick={handleSaveCustomCategory}
-                    type="button"
-                  >
-                    Simpan
-                  </button>
-                  <button
-                    className="button button--outline-dark button--sm"
-                    onClick={() => {
-                      setIsAddingCustomCategory(false)
-                      setCustomCategoryInput('')
-                    }}
-                    type="button"
-                  >
-                    Batal
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button
+                      className="button button--outline-dark button--sm"
+                      onClick={() => {
+                        setIsAddingCustomCategory(false)
+                        setCustomCategoryInput('')
+                      }}
+                      style={{ minHeight: '34px', padding: '6px 14px', fontSize: '12px' }}
+                      type="button"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      className="button button--pink button--sm"
+                      disabled={!customCategoryInput.trim()}
+                      onClick={handleSaveCustomCategory}
+                      style={{ minHeight: '34px', padding: '6px 16px', fontSize: '12px' }}
+                      type="button"
+                    >
+                      Simpan
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -377,17 +384,6 @@ function PostingTugasView({
             <div className="summary-row summary-row--total">
               <span>Total Deposit Escrow:</span>
               <strong>Rp{(estimatedBudget + 2500).toLocaleString('id-ID')}</strong>
-            </div>
-
-            <div className="guarantee-box">
-              <div className="guarantee-box__title">
-                <Icon name="shield" size={18} />
-                <strong>Garansi Kepuasan 100%</strong>
-              </div>
-              <p>
-                Jika hasil kerja tidak sesuai checklist, Anda berhak mendapatkan refund penuh
-                atau pekerja pengganti Tier 3 gratis.
-              </p>
             </div>
           </div>
         </aside>

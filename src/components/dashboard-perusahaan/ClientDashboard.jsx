@@ -78,7 +78,7 @@ function ClientDashboard() {
         url.searchParams.set('menu', currentMenu)
         window.history.replaceState({}, '', url)
       }
-    } catch {}
+    } catch { }
   }, [currentMenu])
 
   // Inisialisasi tasks dari localStorage agar aksi hapus/edit bertahan saat refresh
@@ -149,8 +149,8 @@ function ClientDashboard() {
               updatedFields.category === 'teknis'
                 ? 'Teknis & Perangkat'
                 : updatedFields.category === 'administrasi'
-                ? 'Administrasi'
-                : 'Operasional Toko',
+                  ? 'Administrasi'
+                  : 'Operasional Toko',
             tier: updatedFields.tier,
             budget: Number(updatedFields.budget),
             statusBadge: updatedFields.status,
@@ -158,8 +158,8 @@ function ClientDashboard() {
               updatedFields.status === 'Completed'
                 ? 'overdue'
                 : updatedFields.status === 'Proof Review'
-                ? 'due_week'
-                : 'current',
+                  ? 'due_week'
+                  : 'current',
             checklist: updatedFields.checklist,
             acceptanceChecklist: updatedFields.checklist.map((txt, idx) => ({
               id: `c-edit-${idx}`,
@@ -505,7 +505,7 @@ function ClientDashboard() {
               .from('profiles')
               .update({ business_name: meta.business_name })
               .eq('id', authUser.id)
-              .then(() => {})
+              .then(() => { })
           }
 
           setCurrentUser((prev) => {
@@ -520,7 +520,7 @@ function ClientDashboard() {
             }
             try {
               localStorage.setItem('relink_user', JSON.stringify(nextUser))
-            } catch {}
+            } catch { }
             return nextUser
           })
           setAccountSettings(settings)
@@ -570,9 +570,9 @@ function ClientDashboard() {
                     (demoAccount || String(t.client_id) === String(currentUser?.id))
                 )
                 const merged = new Map()
-                ;[...activeDbTasks, ...parsed].forEach((task) => {
-                  merged.set(String(task.id || task.task_code), task)
-                })
+                  ;[...activeDbTasks, ...parsed].forEach((task) => {
+                    merged.set(String(task.id || task.task_code), task)
+                  })
                 const accountTasks = Array.from(merged.values())
                 setTasks(accountTasks)
                 localStorage.setItem('relink_tasks', JSON.stringify(accountTasks))
@@ -673,7 +673,7 @@ function ClientDashboard() {
           const parsed = JSON.parse(savedCats)
           if (Array.isArray(parsed)) customList = parsed
         }
-      } catch {}
+      } catch { }
     }
     const savedDefault =
       settingsObj?.defaultTaskCategory ||
@@ -704,7 +704,7 @@ function ClientDashboard() {
         const parsed = JSON.parse(saved)
         if (Array.isArray(parsed)) return parsed
       }
-    } catch {}
+    } catch { }
     return []
   })
   const [defaultTaskCategory, setDefaultTaskCategory] = useState(() =>
@@ -774,7 +774,7 @@ function ClientDashboard() {
         `relink_custom_task_cats_${currentUser?.id || 'guest'}`,
         JSON.stringify(updatedCustomCategories)
       )
-    } catch {}
+    } catch { }
 
     const nextSettings = {
       ...(accountSettings || {}),
@@ -798,7 +798,7 @@ function ClientDashboard() {
     setDefaultTaskCategory(categoryValue)
     try {
       localStorage.setItem(`relink_default_task_cat_${currentUser?.id || 'guest'}`, categoryValue)
-    } catch {}
+    } catch { }
     const nextSettings = { ...(accountSettings || {}), defaultTaskCategory: categoryValue }
     setAccountSettings(nextSettings)
     if (!demoAccount && currentUser?.id) {
@@ -925,16 +925,16 @@ function ClientDashboard() {
       setEscrowTransactions((prev) =>
         prev.map((item) =>
           item.taskId === taskToApprove.id ||
-          item.taskId === taskToApprove.db_id ||
-          item.taskId === taskToApprove.task_code ||
-          item.taskTitle === taskToApprove.title
+            item.taskId === taskToApprove.db_id ||
+            item.taskId === taskToApprove.task_code ||
+            item.taskTitle === taskToApprove.title
             ? {
-                ...item,
-                status: 'released',
-                statusLabel: 'Selesai & Dicairkan',
-                statusBadgeColor: 'blue',
-                autoReleaseHoursLeft: null,
-              }
+              ...item,
+              status: 'released',
+              statusLabel: 'Selesai & Dicairkan',
+              statusBadgeColor: 'blue',
+              autoReleaseHoursLeft: null,
+            }
             : item
         )
       )
@@ -985,12 +985,12 @@ function ClientDashboard() {
         prev.map((item) =>
           item.id === escrowItem.id
             ? {
-                ...item,
-                status: 'released',
-                statusLabel: 'Selesai & Dicairkan',
-                statusBadgeColor: 'blue',
-                autoReleaseHoursLeft: null,
-              }
+              ...item,
+              status: 'released',
+              statusLabel: 'Selesai & Dicairkan',
+              statusBadgeColor: 'blue',
+              autoReleaseHoursLeft: null,
+            }
             : item
         )
       )
@@ -1025,12 +1025,12 @@ function ClientDashboard() {
       prev.map((item) =>
         item.id === selectedEscrow.id
           ? {
-              ...item,
-              status: 'disputed',
-              statusLabel: 'Dalam Mediasi Tim Relink',
-              statusBadgeColor: 'pink',
-              checklistSummary: `Laporan: ${disputeReason}`,
-            }
+            ...item,
+            status: 'disputed',
+            statusLabel: 'Dalam Mediasi Tim Relink',
+            statusBadgeColor: 'pink',
+            checklistSummary: `Laporan: ${disputeReason}`,
+          }
           : item,
       ),
     )
@@ -1141,6 +1141,12 @@ function ClientDashboard() {
       isTandem: newTaskIsTandem,
       location: resolvedLocation,
       dueDate: resolvedDueDate,
+      createdAt: new Date().toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
       column: 'current',
       workerName: invitedWorker ? `${invitedWorker.name} (Undangan)` : 'Mitra Terdekat',
       workerPhoto: technicianPhoto,
@@ -1246,14 +1252,23 @@ function ClientDashboard() {
         createdAt: tx.createdAt || 'Hari ini',
         action: () => setCurrentMenu('escrow'),
       })),
-    ...currentTasks.slice(0, 3).map((task) => ({
-      id: `notif-active-${task.id}`,
-      type: 'info',
-      title: 'Tugas Sedang Berjalan',
-      message: `"${task.title}" (${task.workerName || 'Menunggu Mitra'}).`,
-      createdAt: task.dueDate || 'Hari ini',
-      action: () => handleOpenTaskDetail(task, 'beranda'),
-    })),
+    ...currentTasks.slice(0, 3).map((task) => {
+      const hasAssignedWorker =
+        Boolean(task.workerId) ||
+        (task.workerName &&
+          task.workerName !== 'Menunggu Mitra' &&
+          task.workerName !== 'Mitra Terdekat')
+      return {
+        id: `notif-active-${task.id}`,
+        type: 'info',
+        title: hasAssignedWorker ? 'Tugas Sedang Berjalan' : 'Tugas Menunggu Mitra',
+        message: hasAssignedWorker
+          ? `"${task.title}" sedang dikerjakan oleh ${task.workerName}.`
+          : `"${task.title}" sudah diposting dan menunggu mitra mengambil tugas.`,
+        createdAt: task.createdAt || `Tenggat: ${task.dueDate || 'Hari ini'}`,
+        action: () => handleOpenTaskDetail(task, 'beranda'),
+      }
+    }),
   ]
   const unreadClientNotifCount = clientNotifications.filter(
     (n) => !readNotifIds.includes(n.id)
