@@ -218,7 +218,14 @@ function AuthPage({ mode, role }) {
         });
 
         if (error) {
-          setMessage(`Gagal mendaftar: ${error.message}`);
+          const isAlreadyRegistered = String(error.message || "")
+            .toLowerCase()
+            .includes("already registered");
+          setMessage(
+            isAlreadyRegistered
+              ? "Email ini sudah terdaftar. Gunakan email lain jika ingin mendaftar dengan peran berbeda."
+              : `Gagal mendaftar: ${error.message}`
+          );
           setMessageType("error");
           setIsLoading(false);
           return;
@@ -275,7 +282,10 @@ function AuthPage({ mode, role }) {
 
         // Ambil data profil dari database
         const userId = data.user?.id;
-        let businessName = isWorker ? "Mitra Mandiri" : "Usaha Saya";
+        const metaBusinessName = data.user?.user_metadata?.business_name || "";
+        let businessName = isWorker
+          ? "Mitra Mandiri"
+          : metaBusinessName || "Usaha Saya";
         let fullName = data.user?.user_metadata?.full_name || "";
         const userRole = isWorker ? "mitra" : "klien";
 
@@ -294,8 +304,45 @@ function AuthPage({ mode, role }) {
             return;
           }
 
+          const registeredRole = profile?.role || data.user?.user_metadata?.role || null;
+          const isRegisteredWorker = registeredRole === "mitra" || registeredRole === "pekerja";
+          const isRegisteredClient = registeredRole === "klien" || registeredRole === "umkm";
+
+          if (isWorker && isRegisteredClient) {
+            await supabase.auth.signOut().catch(() => {});
+            setMessage(
+              "Akun ini terdaftar sebagai Perusahaan / UMKM, bukan Mitra Pekerja. Silakan masuk melalui portal Perusahaan / UMKM atau daftar dengan email lain untuk akun Mitra Pekerja."
+            );
+            setMessageType("error");
+            setIsLoading(false);
+            return;
+          }
+
+          if (!isWorker && isRegisteredWorker) {
+            await supabase.auth.signOut().catch(() => {});
+            setMessage(
+              "Akun ini terdaftar sebagai Mitra Pekerja, bukan Perusahaan / UMKM. Silakan masuk melalui portal Mitra Pekerja atau daftar dengan email lain untuk akun Perusahaan."
+            );
+            setMessageType("error");
+            setIsLoading(false);
+            return;
+          }
+
           if (profile) {
-            if (profile.business_name) businessName = profile.business_name;
+            const profileBiz = profile.business_name;
+            if (
+              !isWorker &&
+              metaBusinessName &&
+              (!profileBiz || profileBiz === "Usaha Saya")
+            ) {
+              businessName = metaBusinessName;
+              await supabase
+                .from("profiles")
+                .update({ business_name: metaBusinessName })
+                .eq("id", userId);
+            } else if (profileBiz) {
+              businessName = profileBiz;
+            }
             if (profile.full_name) fullName = profile.full_name;
           } else {
             const baseProfile = {

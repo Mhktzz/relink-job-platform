@@ -491,15 +491,38 @@ function ClientDashboard() {
 
         if (isMounted) {
           const meta = authUser.user_metadata || {}
-          setCurrentUser((prev) => ({
-            ...prev,
-            id: authUser.id,
-            email: authUser.email,
-            business_name: profile?.business_name || meta.business_name || prev.business_name,
-            full_name: profile?.full_name || meta.full_name || prev.full_name,
-            phone: profile?.phone || meta.phone || prev.phone,
-            role: profile?.role || prev.role,
-          }))
+          const rawProfileBiz = profile?.business_name
+          const resolvedBusinessName =
+            meta.business_name && (!rawProfileBiz || rawProfileBiz === 'Usaha Saya')
+              ? meta.business_name
+              : rawProfileBiz || meta.business_name || currentUser.business_name
+
+          if (
+            meta.business_name &&
+            (!rawProfileBiz || rawProfileBiz === 'Usaha Saya')
+          ) {
+            supabase
+              .from('profiles')
+              .update({ business_name: meta.business_name })
+              .eq('id', authUser.id)
+              .then(() => {})
+          }
+
+          setCurrentUser((prev) => {
+            const nextUser = {
+              ...prev,
+              id: authUser.id,
+              email: authUser.email,
+              business_name: resolvedBusinessName,
+              full_name: profile?.full_name || meta.full_name || prev.full_name,
+              phone: profile?.phone || meta.phone || prev.phone,
+              role: profile?.role || prev.role,
+            }
+            try {
+              localStorage.setItem('relink_user', JSON.stringify(nextUser))
+            } catch {}
+            return nextUser
+          })
           setAccountSettings(settings)
         }
       } catch (error) {
@@ -639,9 +662,58 @@ function ClientDashboard() {
     }
   }, [currentUser?.id, demoAccount])
 
+  function resolveDefaultTaskCategory(settingsObj, userObj) {
+    let customList = Array.isArray(settingsObj?.customTaskCategories)
+      ? settingsObj.customTaskCategories
+      : []
+    if (customList.length === 0) {
+      try {
+        const savedCats = localStorage.getItem(`relink_custom_task_cats_${userObj?.id || 'guest'}`)
+        if (savedCats) {
+          const parsed = JSON.parse(savedCats)
+          if (Array.isArray(parsed)) customList = parsed
+        }
+      } catch {}
+    }
+    const savedDefault =
+      settingsObj?.defaultTaskCategory ||
+      (() => {
+        try {
+          return localStorage.getItem(`relink_default_task_cat_${userObj?.id || 'guest'}`) || ''
+        } catch {
+          return ''
+        }
+      })()
+    if (savedDefault && customList.some((cat) => cat.value === savedDefault)) {
+      return savedDefault
+    }
+    return ''
+  }
+
   // Form State untuk Buat Tugas Baru
+  const [customCategories, setCustomCategories] = useState(() => {
+    if (
+      Array.isArray(accountSettings?.customTaskCategories) &&
+      accountSettings.customTaskCategories.length > 0
+    ) {
+      return accountSettings.customTaskCategories
+    }
+    try {
+      const saved = localStorage.getItem(`relink_custom_task_cats_${currentUser?.id || 'guest'}`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {}
+    return []
+  })
+  const [defaultTaskCategory, setDefaultTaskCategory] = useState(() =>
+    resolveDefaultTaskCategory(accountSettings, currentUser)
+  )
   const [newTaskTitle, setNewTaskTitle] = useState('')
-  const [newTaskCategory, setNewTaskCategory] = useState('operasional')
+  const [newTaskCategory, setNewTaskCategory] = useState(() =>
+    resolveDefaultTaskCategory(accountSettings, currentUser)
+  )
   const [newTaskLocation, setNewTaskLocation] = useState(
     () => (currentUser?.business_name ? `${currentUser.business_name}` : '')
   )
@@ -655,6 +727,90 @@ function ClientDashboard() {
   const [newChecklistInput, setNewChecklistInput] = useState('')
   const [selectedTierLevel, setSelectedTierLevel] = useState('tier_1')
   const [invitedWorker, setInvitedWorker] = useState(null)
+
+  useEffect(() => {
+    const resolvedDefault = resolveDefaultTaskCategory(accountSettings, currentUser)
+    setDefaultTaskCategory(resolvedDefault)
+    setNewTaskCategory(resolvedDefault)
+  }, [accountSettings?.defaultTaskCategory, accountSettings?.customTaskCategories, currentUser?.id])
+
+  useEffect(() => {
+    if (
+      Array.isArray(accountSettings?.customTaskCategories) &&
+      accountSettings.customTaskCategories.length > 0
+    ) {
+      setCustomCategories(accountSettings.customTaskCategories)
+    }
+  }, [accountSettings?.customTaskCategories])
+
+  async function handleAddCustomCategory(rawLabel) {
+    const label = String(rawLabel || '').trim()
+    if (!label) return null
+
+    const existing = customCategories.find(
+      (cat) => cat.label.toLowerCase() === label.toLowerCase()
+    )
+    if (existing) {
+      setNewTaskCategory(existing.value)
+      return existing.value
+    }
+
+    const slug =
+      label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `kategori-${Date.now()}`
+    let value = `custom:${slug}`
+    if (customCategories.some((cat) => cat.value === value)) {
+      value = `custom:${slug}-${Date.now()}`
+    }
+
+    const updatedCustomCategories = [...customCategories, { value, label }]
+    setCustomCategories(updatedCustomCategories)
+    setNewTaskCategory(value)
+
+    try {
+      localStorage.setItem(
+        `relink_custom_task_cats_${currentUser?.id || 'guest'}`,
+        JSON.stringify(updatedCustomCategories)
+      )
+    } catch {}
+
+    const nextSettings = {
+      ...(accountSettings || {}),
+      customTaskCategories: updatedCustomCategories,
+    }
+    setAccountSettings(nextSettings)
+    if (!demoAccount && currentUser?.id) {
+      try {
+        await saveUserSettings(currentUser.id, nextSettings)
+      } catch (err) {
+        console.warn('Gagal menyimpan kategori kustom ke Supabase:', err)
+      }
+    }
+
+    setActionSuccessMsg(`Kategori bidang "${label}" berhasil ditambahkan!`)
+    setTimeout(() => setActionSuccessMsg(''), 4000)
+    return value
+  }
+
+  async function handleSetDefaultTaskCategory(categoryValue) {
+    setDefaultTaskCategory(categoryValue)
+    try {
+      localStorage.setItem(`relink_default_task_cat_${currentUser?.id || 'guest'}`, categoryValue)
+    } catch {}
+    const nextSettings = { ...(accountSettings || {}), defaultTaskCategory: categoryValue }
+    setAccountSettings(nextSettings)
+    if (!demoAccount && currentUser?.id) {
+      try {
+        await saveUserSettings(currentUser.id, nextSettings)
+      } catch (err) {
+        console.warn('Gagal menyimpan default kategori ke Supabase:', err)
+      }
+    }
+    setActionSuccessMsg('Kategori bidang default untuk posting tugas berhasil disimpan!')
+    setTimeout(() => setActionSuccessMsg(''), 4000)
+  }
 
   useEffect(() => {
     if (accountSettings?.address || currentUser?.business_name) {
@@ -672,9 +828,9 @@ function ClientDashboard() {
   }, [accountSettings?.address, accountSettings?.city, currentUser?.business_name])
 
   const tierCategoryRateMap = {
-    tier_1: { operasional: 35000, administrasi: 45000, teknis: 65000 },
-    tier_2: { operasional: 45000, administrasi: 55000, teknis: 85000 },
-    tier_3: { operasional: 60000, administrasi: 75000, teknis: 110000 },
+    tier_1: { operasional: 35000, display: 35000, logistik: 40000, administrasi: 45000, teknis: 65000 },
+    tier_2: { operasional: 45000, display: 45000, logistik: 50000, administrasi: 55000, teknis: 85000 },
+    tier_3: { operasional: 60000, display: 60000, logistik: 65000, administrasi: 75000, teknis: 110000 },
   }
   const baseRate = tierCategoryRateMap[selectedTierLevel]?.[newTaskCategory] || 45000
   const estimatedBudget = newTaskIsTandem
@@ -947,6 +1103,11 @@ function ClientDashboard() {
       setTimeout(() => setActionSuccessMsg(''), 4000)
       return
     }
+    if (!newTaskCategory) {
+      setActionSuccessMsg('Silakan tambahkan dan pilih Kategori Bidang terlebih dahulu.')
+      setTimeout(() => setActionSuccessMsg(''), 4000)
+      return
+    }
 
     const generatedCode = `TSK-${Math.floor(100 + Math.random() * 900)}`
     const generatedEscrowCode = `ESC-${Math.floor(1000 + Math.random() * 9000)}`
@@ -962,7 +1123,17 @@ function ClientDashboard() {
       code: `#${generatedCode}`,
       statusBadge: 'In Progress',
       title: newTaskTitle,
-      category: newTaskCategory === 'teknis' ? 'Teknis & Perangkat' : newTaskCategory === 'administrasi' ? 'Administrasi' : 'Operasional Toko',
+      category:
+        customCategories.find((cat) => cat.value === newTaskCategory)?.label ||
+        (newTaskCategory === 'teknis'
+          ? 'Teknis & Perangkat'
+          : newTaskCategory === 'administrasi'
+            ? 'Administrasi & Data'
+            : newTaskCategory === 'display'
+              ? 'Penataan Display'
+              : newTaskCategory === 'logistik'
+                ? 'Logistik & Pengiriman'
+                : 'Operasional Toko'),
       description: 'Tugas baru diposting ke radar mitra sekitar dalam radius 1–5 km.',
       priority: 'Urgent',
       tier: tierLabel,
@@ -1604,10 +1775,14 @@ function ClientDashboard() {
         {currentMenu === 'new_task' && (
           <PostingTugasView
             addChecklistItem={addChecklistItem}
+            businessCategory={accountSettings?.category || ''}
+            customCategories={customCategories}
+            defaultTaskCategory={defaultTaskCategory}
             estimatedBudget={estimatedBudget}
             handleCreateTask={handleCreateTask}
             invitedWorker={invitedWorker}
             newChecklistInput={newChecklistInput}
+            onAddCustomCategory={handleAddCustomCategory}
             newTaskCategory={newTaskCategory}
             newTaskChecklist={newTaskChecklist}
             newTaskDueDate={newTaskDueDate}
@@ -1615,6 +1790,7 @@ function ClientDashboard() {
             newTaskTitle={newTaskTitle}
             newTaskWorkersNeeded={newTaskWorkersNeeded}
             onClearInvitedWorker={() => setInvitedWorker(null)}
+            onSetDefaultCategory={handleSetDefaultTaskCategory}
             removeChecklistItem={removeChecklistItem}
             selectedTierLevel={selectedTierLevel}
             setCurrentMenu={setCurrentMenu}

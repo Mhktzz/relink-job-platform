@@ -181,11 +181,14 @@ function App() {
 
   // Khusus URL langsung portal pekerja
   if (workerDashboardDirect) {
+    if (isClientRole && !userSession?.is_demo) {
+      return <AuthPage mode="login" role="pekerja" />
+    }
     if (!isWorkerRole) {
       const defaultWorker = {
-        id: userSession?.id || 'w-1',
-        email: userSession?.email || 'dimas.prasetyo@relink.id',
-        full_name: userSession?.full_name || 'Dimas Prasetyo',
+        id: 'w-1',
+        email: 'dimas.prasetyo@relink.id',
+        full_name: 'Dimas Prasetyo',
         business_name: 'Mitra Mandiri',
         role: 'mitra',
         tier: 'Tier 1',
@@ -201,11 +204,14 @@ function App() {
 
   // Khusus URL langsung portal UMKM
   if (clientDashboardDirect) {
+    if (isWorkerRole && !userSession?.is_demo) {
+      return <AuthPage mode="login" role="umkm" />
+    }
     if (!isClientRole) {
       const defaultUmkm = {
-        id: userSession?.id || 'a1111111-1111-1111-1111-111111111111',
-        email: userSession?.email || 'burina@tokokue.id',
-        full_name: userSession?.full_name || 'Bu Rina',
+        id: 'a1111111-1111-1111-1111-111111111111',
+        email: 'burina@tokokue.id',
+        full_name: 'Bu Rina',
         business_name: 'Toko Kue Bu Rina',
         role: 'klien',
         is_demo: true,
@@ -230,11 +236,14 @@ function App() {
   // Akses halaman /dashboard umum
   if (dashboardPage) {
     if (portalParam === 'pekerja') {
+      if (isClientRole && !userSession?.is_demo) {
+        return <AuthPage mode="login" role="pekerja" />
+      }
       if (!isWorkerRole) {
         const defaultWorker = {
-          id: userSession?.id || 'w-1',
-          email: userSession?.email || 'dimas.prasetyo@relink.id',
-          full_name: userSession?.full_name || 'Dimas Prasetyo',
+          id: 'w-1',
+          email: 'dimas.prasetyo@relink.id',
+          full_name: 'Dimas Prasetyo',
           business_name: 'Mitra Mandiri',
           role: 'mitra',
           tier: 'Tier 1',
@@ -248,11 +257,14 @@ function App() {
       return <WorkerDashboard />
     }
 
+    if (isWorkerRole && !userSession?.is_demo) {
+      return <AuthPage mode="login" role="umkm" />
+    }
     if (!isClientRole) {
       const defaultUmkm = {
-        id: userSession?.id || 'a1111111-1111-1111-1111-111111111111',
-        email: userSession?.email || 'burina@tokokue.id',
-        full_name: userSession?.full_name || 'Bu Rina',
+        id: 'a1111111-1111-1111-1111-111111111111',
+        email: 'burina@tokokue.id',
+        full_name: 'Bu Rina',
         business_name: 'Toko Kue Bu Rina',
         role: 'klien',
         is_demo: true,

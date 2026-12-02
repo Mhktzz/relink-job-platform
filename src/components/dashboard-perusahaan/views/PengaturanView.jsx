@@ -294,12 +294,14 @@ function PengaturanView({
                   value={category}
                 >
                   <option value="">Pilih kategori usaha</option>
+                  <option value="Teknologi & Startup Digital">Teknologi &amp; Startup Digital</option>
                   <option value="Kuliner & Kue Tradisional">Kuliner &amp; Kue Tradisional</option>
                   <option value="Ritel & Toko Kelontong">Ritel &amp; Toko Kelontong</option>
                   <option value="Jasa Kebersihan & Laundry">Jasa Kebersihan &amp; Laundry</option>
                   <option value="Konveksi, Sablon & Jahit">Konveksi, Sablon &amp; Jahit</option>
                   <option value="Bengkel & Reparasi Alat">Bengkel &amp; Reparasi Alat</option>
                   <option value="Event, Bazar & Katering">Event, Bazar &amp; Katering</option>
+                  <option value="Administrasi, Kantor & Jasa">Administrasi, Kantor &amp; Jasa</option>
                 </select>
               </div>
             </div>

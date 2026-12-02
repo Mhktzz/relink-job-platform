@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icon from '../../common/Icon.jsx'
 
 function PostingTugasView({
@@ -7,10 +8,15 @@ function PostingTugasView({
   setNewTaskTitle,
   newTaskCategory,
   setNewTaskCategory,
+  customCategories = [],
+  onAddCustomCategory = () => { },
+  defaultTaskCategory = 'operasional',
+  onSetDefaultCategory = () => { },
+  businessCategory = '',
   newTaskLocation = '',
-  setNewTaskLocation = () => {},
+  setNewTaskLocation = () => { },
   newTaskDueDate = 'Hari ini, 18:00 WIB',
-  setNewTaskDueDate = () => {},
+  setNewTaskDueDate = () => { },
   newTaskWorkersNeeded,
   setNewTaskWorkersNeeded,
   setNewTaskIsTandem,
@@ -23,8 +29,19 @@ function PostingTugasView({
   addChecklistItem,
   estimatedBudget,
   invitedWorker = null,
-  onClearInvitedWorker = () => {},
+  onClearInvitedWorker = () => { },
 }) {
+  const [isAddingCustomCategory, setIsAddingCustomCategory] = useState(false)
+  const [customCategoryInput, setCustomCategoryInput] = useState('')
+
+  const handleSaveCustomCategory = async () => {
+    const trimmed = customCategoryInput.trim()
+    if (!trimmed) return
+    await onAddCustomCategory(trimmed)
+    setCustomCategoryInput('')
+    setIsAddingCustomCategory(false)
+  }
+
   return (
     <main className="dashboard-content-flow">
       <div className="content-heading-bar">
@@ -75,13 +92,132 @@ function PostingTugasView({
               <label htmlFor="task-category">Kategori Bidang</label>
               <select
                 id="task-category"
-                onChange={(e) => setNewTaskCategory(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '__add_custom__') {
+                    setIsAddingCustomCategory(true)
+                    return
+                  }
+                  setNewTaskCategory(val)
+                }}
+                required
                 value={newTaskCategory}
               >
-                <option value="operasional">Operasional Toko & Packing</option>
-                <option value="teknis">Teknis, Mesin Kasir & Perangkat</option>
-                <option value="administrasi">Administrasi & Input Stok</option>
+                <option value="">
+                  {customCategories.length === 0
+                    ? '-- Belum ada kategori --'
+                    : '-- Pilih Kategori Bidang --'}
+                </option>
+                {customCategories.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
+                <option value="__add_custom__">+ Tambah Kategori Bidang Baru...</option>
               </select>
+
+              {isAddingCustomCategory && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginTop: '8px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <input
+                    autoFocus
+                    onChange={(e) => setCustomCategoryInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleSaveCustomCategory()
+                      } else if (e.key === 'Escape') {
+                        setIsAddingCustomCategory(false)
+                        setCustomCategoryInput('')
+                      }
+                    }}
+                    placeholder="Contoh: Desain Kemasan, Kurir"
+                    style={{ flex: '1 1 180px' }}
+                    type="text"
+                    value={customCategoryInput}
+                  />
+                  <button
+                    className="button button--pink button--sm"
+                    disabled={!customCategoryInput.trim()}
+                    onClick={handleSaveCustomCategory}
+                    type="button"
+                  >
+                    Simpan
+                  </button>
+                  <button
+                    className="button button--outline-dark button--sm"
+                    onClick={() => {
+                      setIsAddingCustomCategory(false)
+                      setCustomCategoryInput('')
+                    }}
+                    type="button"
+                  >
+                    Batal
+                  </button>
+                </div>
+              )}
+
+              <div
+                className="form-help"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  marginTop: '6px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {newTaskCategory && newTaskCategory === defaultTaskCategory ? (
+                  <span style={{ color: '#0b6148', fontWeight: 600 }}>
+                    ✓ Kategori default{businessCategory ? ` (${businessCategory})` : ''}
+                  </span>
+                ) : newTaskCategory ? (
+                  <button
+                    onClick={() => onSetDefaultCategory(newTaskCategory)}
+                    style={{
+                      background: 'transparent',
+                      border: 0,
+                      padding: 0,
+                      color: 'var(--pink)',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                    type="button"
+                  >
+                    Jadikan kategori default
+                  </button>
+                ) : (
+                  <span style={{ color: '#64748b' }}>
+                    Belum ada kategori bidang yang ditambahkan
+                  </span>
+                )}
+                {!isAddingCustomCategory && (
+                  <button
+                    onClick={() => setIsAddingCustomCategory(true)}
+                    style={{
+                      background: 'transparent',
+                      border: 0,
+                      padding: 0,
+                      color: 'var(--navy)',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                    type="button"
+                  >
+                    + Tambah kategori
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="form-group">

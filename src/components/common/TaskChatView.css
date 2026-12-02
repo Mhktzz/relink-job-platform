@@ -87,22 +87,22 @@
   }
 }
 
-/* Main 2/3-column shell */
+/* Main 2-column shell (Daftar Percakapan + Kolom Chat Diperbesar) */
 .chat-shell-grid {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr) 310px;
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 0;
   background: #ffffff;
   border: 1px solid rgba(15, 27, 61, 0.08);
   border-radius: 22px;
   box-shadow: 0 8px 30px rgba(15, 27, 61, 0.04);
   overflow: hidden;
-  height: calc(100vh - 210px);
-  min-height: 540px;
+  height: calc(100vh - 185px);
+  min-height: 600px;
 }
 
 .chat-shell-grid--no-guide {
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
 }
 
 /* 1. Left Column: Conversations List */

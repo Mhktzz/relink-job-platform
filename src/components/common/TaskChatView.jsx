@@ -397,19 +397,11 @@ function TaskChatView({
               : 'Kirim panduan SOP, koordinasikan instruksi lapangan, dan berkomunikasi langsung dengan mitra secara realtime.'}
           </p>
         </div>
-
-        <div className="chat-realtime-status-pill">
-          <span className="chat-realtime-dot" />
-          <span>Realtime Aktif</span>
-          {totalUnreadCount > 0 && (
-            <span style={{ opacity: 0.85 }}>• {totalUnreadCount} belum dibaca</span>
-          )}
-        </div>
       </header>
 
       {/* 2. WORKSPACE CHAT SHELL */}
       <div
-        className={`chat-shell-grid${!showGuidePanel || !selectedRoom ? ' chat-shell-grid--no-guide' : ''}${mobileShowThread ? ' chat-shell-grid--mobile-thread' : ''}`}
+        className={`chat-shell-grid chat-shell-grid--no-guide${mobileShowThread ? ' chat-shell-grid--mobile-thread' : ''}`}
       >
         {/* Kolom Kiri: Daftar Ruang Chat per Tugas/Perusahaan */}
         <aside className="chat-rooms-pane" aria-label="Daftar Percakapan">
@@ -471,9 +463,10 @@ function TaskChatView({
                   .join('')
                   .toUpperCase()
                 const statusInfo = formatStatusLabel(room.statusBadge)
+                const isGuidancePreview = room.lastMessage?.message_type === 'guidance'
                 const previewText = room.lastMessage
-                  ? room.lastMessage.message_type === 'guidance'
-                    ? '📋 Panduan Tugas & Checklist SOP'
+                  ? isGuidancePreview
+                    ? 'Panduan Tugas & Checklist SOP'
                     : room.lastMessage.content
                   : 'Klik untuk mulai koordinasi tugas...'
 
@@ -500,7 +493,13 @@ function TaskChatView({
                         #{room.taskCode || 'TSK'} • {room.taskTitle}
                       </div>
                       <div className="chat-room-bottom-row">
-                        <span className="chat-room-preview">{previewText}</span>
+                        <span
+                          className="chat-room-preview"
+                          style={isGuidancePreview ? { display: 'inline-flex', alignItems: 'center', gap: '4px' } : undefined}
+                        >
+                          {isGuidancePreview && <Icon name="clipboard" size={12} />}
+                          <span>{previewText}</span>
+                        </span>
                         {room.unreadCount > 0 && (
                           <span className="chat-room-unread">{room.unreadCount}</span>
                         )}
@@ -567,16 +566,23 @@ function TaskChatView({
                   </div>
                 </div>
 
-                <div className="chat-header-actions">
-                  <button
-                    className={`chat-toggle-guide-btn${showGuidePanel ? ' chat-toggle-guide-btn--active' : ''}`}
-                    onClick={() => setShowGuidePanel((prev) => !prev)}
-                    type="button"
-                  >
-                    <Icon name="clipboard" size={14} />
-                    <span>Panduan Tugas</span>
-                  </button>
-                </div>
+                {onNavigateTaskAction && (
+                  <div className="chat-header-actions">
+                    <button
+                      className="chat-toggle-guide-btn"
+                      onClick={() => onNavigateTaskAction(selectedRoom)}
+                      type="button"
+                    >
+                      <span>
+                        {isWorker
+                          ? selectedRoom.isCurrentActive
+                            ? 'Buka Tugas →'
+                            : 'Detail Tugas →'
+                          : 'Detail & Kanban →'}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Stream Pesan */}
@@ -645,9 +651,17 @@ function TaskChatView({
                               {(msg.metadata?.location || msg.metadata?.dueDate) && (
                                 <div className="chat-guidance-meta-line">
                                   {msg.metadata.location && (
-                                    <span>📍 {msg.metadata.location}</span>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Icon name="pin" size={12} />
+                                      <span>{msg.metadata.location}</span>
+                                    </span>
                                   )}
-                                  {msg.metadata.dueDate && <span>⏰ {msg.metadata.dueDate}</span>}
+                                  {msg.metadata.dueDate && (
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Icon name="clock" size={12} />
+                                      <span>{msg.metadata.dueDate}</span>
+                                    </span>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -745,88 +759,6 @@ function TaskChatView({
             </div>
           )}
         </section>
-
-        {/* Kolom Kanan: Panel Panduan Tugas & Checklist SOP */}
-        {showGuidePanel && selectedRoom && (
-          <aside className="chat-guide-pane" aria-label="Panduan Tugas">
-            <div className="chat-guide-header">
-              <h3>Panduan &amp; SOP Tugas</h3>
-              <span className="clean-badge clean-badge--navy" style={{ fontSize: '10.5px', padding: '3px 8px' }}>
-                #{selectedRoom.taskCode || 'TSK'}
-              </span>
-            </div>
-
-            <div className="chat-guide-section">
-              <span className="chat-guide-label">Informasi Utama</span>
-              <div className="chat-guide-box">
-                <strong style={{ display: 'block', color: 'var(--navy)', marginBottom: '4px' }}>
-                  {selectedRoom.taskTitle}
-                </strong>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#475569' }}>
-                  <span>📍 {selectedRoom.location}</span>
-                  <span>⏰ {selectedRoom.dueDate}</span>
-                  {selectedRoom.budget > 0 && (
-                    <span>💰 Honor: Rp{selectedRoom.budget.toLocaleString('id-ID')}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {selectedRoom.instructions && (
-              <div className="chat-guide-section">
-                <span className="chat-guide-label">Instruksi Perusahaan</span>
-                <div className="chat-guide-box">{selectedRoom.instructions}</div>
-              </div>
-            )}
-
-            <div className="chat-guide-section">
-              <span className="chat-guide-label">
-                Checklist SOP ({selectedRoom.checklist.length})
-              </span>
-              {selectedRoom.checklist.length > 0 ? (
-                <ul className="chat-guide-sop-list">
-                  {selectedRoom.checklist.map((item, idx) => (
-                    <li key={idx} className="chat-guide-sop-item">
-                      <span className="chat-guide-sop-num">{idx + 1}</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="chat-guide-box" style={{ color: '#64748b' }}>
-                  Ikuti instruksi operasional standar dan lampirkan foto bukti saat serah terima.
-                </div>
-              )}
-            </div>
-
-            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '8px' }}>
-              <button
-                className="chat-guide-share-btn"
-                onClick={handleShareGuidanceCard}
-                type="button"
-              >
-                <Icon name="send" size={14} />
-                <span>Kirim Panduan ke Chat</span>
-              </button>
-
-              {onNavigateTaskAction && (
-                <button
-                  className="chat-guide-nav-btn"
-                  onClick={() => onNavigateTaskAction(selectedRoom)}
-                  type="button"
-                >
-                  <span>
-                    {isWorker
-                      ? selectedRoom.isCurrentActive
-                        ? 'Buka Halaman Pekerjaan Saya →'
-                        : 'Lihat Detail di Peluang Tugas →'
-                      : 'Buka Detail & Kanban Tugas →'}
-                  </span>
-                </button>
-              )}
-            </div>
-          </aside>
-        )}
       </div>
     </main>
   )

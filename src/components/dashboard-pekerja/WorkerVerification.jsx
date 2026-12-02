@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Icon from '../common/Icon.jsx'
 import './WorkerVerification.css'
 
@@ -39,6 +39,7 @@ export function WorkerVerificationBanner({ isComplete, onAction }) {
 }
 
 function WorkerVerificationView({
+  workerId = '',
   workerName = '',
   isDemoAccount = false,
   lookupError = '',
@@ -46,15 +47,39 @@ function WorkerVerificationView({
   onSubmit,
   onBack,
 }) {
-  const [form, setForm] = useState({
-    fullName: workerName,
-    domicile: '',
-    maritalStatus: '',
-    nik: '',
-    motherName: '',
-    consent: false,
+  const draftStorageKey = `relink_worker_verif_draft_${workerId || 'active'}`
+
+  const [form, setForm] = useState(() => {
+    const emptyForm = {
+      fullName: workerName,
+      domicile: '',
+      maritalStatus: '',
+      nik: '',
+      motherName: '',
+      consent: false,
+    }
+    try {
+      const savedDraft = sessionStorage.getItem(draftStorageKey)
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft)
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...emptyForm,
+            ...parsed,
+            fullName: parsed.fullName !== undefined ? parsed.fullName : workerName,
+          }
+        }
+      }
+    } catch {}
+    return emptyForm
   })
   const [submitError, setSubmitError] = useState('')
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(draftStorageKey, JSON.stringify(form))
+    } catch {}
+  }, [form, draftStorageKey])
 
   function updateField(event) {
     const { name, value, checked, type } = event.target
@@ -82,6 +107,9 @@ function WorkerVerificationView({
         nik: form.nik,
         motherName: form.motherName.trim(),
       })
+      try {
+        sessionStorage.removeItem(draftStorageKey)
+      } catch {}
     } catch (error) {
       setSubmitError(error.message || 'Data belum berhasil dikirim. Silakan coba lagi.')
     }

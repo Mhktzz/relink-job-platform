@@ -1633,6 +1633,7 @@ function WorkerDashboard() {
               lookupError={verificationLookupError}
               onBack={() => setCurrentMenu('beranda')}
               onSubmit={handleWorkerVerificationSubmit}
+              workerId={workerProfile.id}
               workerName={workerProfile.name}
             />
           ) : (
@@ -1662,6 +1663,7 @@ function WorkerDashboard() {
               lookupError={verificationLookupError}
               onBack={() => setCurrentMenu('beranda')}
               onSubmit={handleWorkerVerificationSubmit}
+              workerId={workerProfile.id}
               workerName={workerProfile.name}
             />
           )
