@@ -393,7 +393,10 @@ function TaskDetailView({
 
               <div className="task-highlight-item">
                 <span className="highlight-label">Pekerja Ditugaskan</span>
-                {task.workerName ? (
+                {Boolean(task.workerId) ||
+                (task.workerName &&
+                  task.workerName !== 'Menunggu Mitra' &&
+                  task.workerName !== 'Mitra Terdekat') ? (
                   <div className="worker-inline-badge">
                     <img
                       alt={task.workerName}
@@ -406,8 +409,8 @@ function TaskDetailView({
                     </div>
                   </div>
                 ) : (
-                  <div>
-                    <strong className="text-muted">Belum ada mitra</strong>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <strong className="text-muted">Menunggu Mitra</strong>
                     <small className="highlight-sub-note">
                       Siap dihubungi via Radar
                     </small>
